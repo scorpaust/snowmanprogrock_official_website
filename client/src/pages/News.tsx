@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Newspaper, Play } from "lucide-react";
 import type { News } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface NewsProps {
   language: string;
@@ -20,8 +21,9 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 };
 
 export default function NewsPage({ language }: NewsProps) {
+  const lang = normalizeLanguage(language);
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/noticias", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.news(lang), lang: language });
   const { data: news, isLoading } = useQuery<News[]>({ queryKey: ["/api/news"] });
 
   const t = {
@@ -103,7 +105,7 @@ export default function NewsPage({ language }: NewsProps) {
                   <p className="text-muted-foreground mb-6 line-clamp-3 flex-1">
                     {({en: item.contentEn, fr: item.contentFr, es: item.contentEs, de: item.contentDe}[language]) || item.content}
                   </p>
-                  <Link href={`/noticias/${item.id}`}>
+                  <Link href={routes.newsDetail(lang, item.id)}>
                     <Button variant="outline" className="w-full" data-testid={`button-read-news-${item.id}`}>
                       {translate(t.readMore)}
                     </Button>

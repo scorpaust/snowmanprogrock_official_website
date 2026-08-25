@@ -3,6 +3,7 @@ import type { Biography, BandMember } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Loader2 } from "lucide-react";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface BandProps {
   language: string;
@@ -18,7 +19,7 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 
 export default function Band({ language }: BandProps) {
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/banda", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.band(normalizeLanguage(language)), lang: language });
   const { data: biography } = useQuery<Biography>({ queryKey: ["/api/biography"] });
   const { data: members = [], isLoading: membersLoading } = useQuery<BandMember[]>({ 
     queryKey: ["/api/band-members"] 

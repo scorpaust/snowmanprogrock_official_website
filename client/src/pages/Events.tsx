@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { Event } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface EventsProps {
   language: string;
@@ -19,7 +20,7 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 
 export default function Events({ language }: EventsProps) {
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/eventos", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.events(normalizeLanguage(language)), lang: language });
   const { data: events, isLoading } = useQuery<Event[]>({ queryKey: ["/api/events"] });
 
   const t = {

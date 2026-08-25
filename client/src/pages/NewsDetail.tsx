@@ -6,6 +6,7 @@ import { ArrowLeft, Play } from "lucide-react";
 import type { News } from "@shared/schema";
 import { CommentSection } from "@/components/CommentSection";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 const extractYoutubeId = (url: string): string | null => {
   const match = url.match(
@@ -20,6 +21,7 @@ interface NewsDetailProps {
 
 export default function NewsDetail({ language }: NewsDetailProps) {
   const { id } = useParams<{ id: string }>();
+  const lang = normalizeLanguage(language);
   
   const { data: allNews, isLoading } = useQuery<News[]>({ 
     queryKey: ["/api/news"] 
@@ -32,6 +34,8 @@ export default function NewsDetail({ language }: NewsDetailProps) {
     featured: { pt: "Destaque", en: "Featured", fr: "À la une", es: "Destacado", de: "Hervorgehoben" },
     notFound: { pt: "Notícia não encontrada", en: "News not found", fr: "Actualité non trouvée", es: "Noticia no encontrada", de: "Nachricht nicht gefunden" },
     loading: { pt: "A carregar...", en: "Loading...", fr: "Chargement...", es: "Cargando...", de: "Laden..." },
+    gallery: { pt: "Galeria", en: "Gallery", fr: "Galerie", es: "Galería", de: "Galerie" },
+    video: { pt: "Vídeo", en: "Video", fr: "Vidéo", es: "Vídeo", de: "Video" },
   };
 
   const getLocale = (lang: string) => {
@@ -64,7 +68,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
     title: newsTitle || translate(t.loading),
     description: newsContent ? newsContent.substring(0, 160) : undefined,
     image: newsImage || undefined,
-    url: `/noticias/${id}`,
+    url: routes.newsDetail(lang, id || ""),
     type: "article",
     lang: language,
   });
@@ -81,7 +85,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
     return (
       <div className="min-h-screen pt-24 pb-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <Link href="/noticias">
+          <Link href={routes.news(lang)}>
             <Button variant="ghost" className="mb-8" data-testid="button-back">
               <ArrowLeft className="h-4 w-4 mr-2" />
               {translate(t.backToNews)}
@@ -98,7 +102,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Link href="/noticias">
+        <Link href={routes.news(lang)}>
           <Button variant="ghost" className="mb-8" data-testid="button-back">
             <ArrowLeft className="h-4 w-4 mr-2" />
             {translate(t.backToNews)}
@@ -168,7 +172,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
                     >
                       <iframe
                         src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1`}
-                        title={`${getTitle()} - Video ${index + 1}`}
+                        title={`${getTitle()} - ${translate(t.video)} ${index + 1}`}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowFullScreen
                         className="absolute inset-0 w-full h-full"
@@ -183,7 +187,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
 
           {news.images && news.images.length > 1 && (
             <div className="mt-12">
-              <h2 className="text-2xl font-bold mb-6">Galeria</h2>
+              <h2 className="text-2xl font-bold mb-6">{translate(t.gallery)}</h2>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {news.images.slice(1).map((image, index) => (
                   <div key={index} className="aspect-square bg-muted/30 rounded-lg overflow-hidden">

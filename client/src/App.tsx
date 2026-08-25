@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactElement } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -35,29 +35,47 @@ import ProductDetail from "./pages/ProductDetail";
 import CustomerAuth from "./pages/CustomerAuth";
 import CustomerArea from "./pages/CustomerArea";
 import NotFound from "@/pages/not-found";
+import {
+  getRoutePatterns,
+  inferLanguageFromPath,
+  isLanguage,
+  type Language,
+  type PublicRouteKey,
+} from "@/lib/routes";
 
-function Router({ language, setLanguage }: { language: string; setLanguage: (lang: string) => void }) {
+function Router({ language, setLanguage }: { language: Language; setLanguage: (lang: Language) => void }) {
   useAnalytics();
   const [location] = useLocation();
   const isAdminRoute = location.startsWith('/admin');
+
+  useEffect(() => {
+    const pathLanguage = inferLanguageFromPath(location);
+    if (pathLanguage && pathLanguage !== language) {
+      setLanguage(pathLanguage);
+    }
+  }, [language, location, setLanguage]);
   
   return (
     <>
       {!isAdminRoute && <Navigation language={language} setLanguage={setLanguage} />}
       <Switch>
-        <Route path="/" component={() => <Home language={language} />} />
-        <Route path="/banda" component={() => <Band language={language} />} />
-        <Route path="/noticias" component={() => <News language={language} />} />
-        <Route path="/noticias/:id" component={() => <NewsDetail language={language} />} />
-        <Route path="/eventos" component={() => <Events language={language} />} />
-        <Route path="/galeria" component={() => <Gallery language={language} />} />
-        <Route path="/contactos" component={() => <Contact language={language} />} />
-        <Route path="/loja" component={() => <Store language={language} />} />
-        <Route path="/loja/produto/:id" component={() => <ProductDetail language={language} />} />
-        <Route path="/loja/checkout" component={() => <Checkout language={language} />} />
-        <Route path="/loja/pedido/:orderId" component={OrderConfirmation} />
-        <Route path="/auth" component={() => <CustomerAuth language={language} />} />
-        <Route path="/cliente" component={() => <CustomerArea language={language} />} />
+        {([
+          ["home", () => <Home language={language} />],
+          ["band", () => <Band language={language} />],
+          ["newsDetail", () => <NewsDetail language={language} />],
+          ["news", () => <News language={language} />],
+          ["events", () => <Events language={language} />],
+          ["gallery", () => <Gallery language={language} />],
+          ["contact", () => <Contact language={language} />],
+          ["product", () => <ProductDetail language={language} />],
+          ["checkout", () => <Checkout language={language} />],
+          ["order", () => <OrderConfirmation language={language} />],
+          ["store", () => <Store language={language} />],
+          ["auth", () => <CustomerAuth language={language} />],
+          ["account", () => <CustomerArea language={language} />],
+        ] as Array<[PublicRouteKey, () => ReactElement]>).flatMap(([key, component]) =>
+          getRoutePatterns(key).map(path => <Route key={`${key}:${path}`} path={path} component={component} />)
+        )}
         <Route path="/admin/login" component={Login} />
         <Route path="/admin" component={Dashboard} />
         <Route path="/admin/spotify" component={SpotifySettings} />
@@ -79,22 +97,20 @@ function Router({ language, setLanguage }: { language: string; setLanguage: (lan
 }
 
 function App() {
-  const [language, setLanguage] = useState<string>('pt');
-
-  useEffect(() => {
+  const [language, setLanguage] = useState<Language>(() => {
+    const pathLanguage = inferLanguageFromPath(window.location.pathname);
+    if (pathLanguage) return pathLanguage;
+    const savedLanguage = localStorage.getItem("language");
+    if (isLanguage(savedLanguage)) return savedLanguage;
     const browserLang = navigator.language.toLowerCase();
-    if (browserLang.startsWith('en')) {
-      setLanguage('en');
-    } else if (browserLang.startsWith('pt')) {
-      setLanguage('pt');
-    } else if (browserLang.startsWith('fr')) {
-      setLanguage('fr');
-    } else if (browserLang.startsWith('es')) {
-      setLanguage('es');
-    } else if (browserLang.startsWith('de')) {
-      setLanguage('de');
-    }
-  }, []);
+    const browserLanguage = browserLang.split("-")[0];
+    return isLanguage(browserLanguage) ? browserLanguage : "pt";
+  });
+
+  const handleLanguageChange = (nextLanguage: Language) => {
+    localStorage.setItem("language", nextLanguage);
+    setLanguage(nextLanguage);
+  };
 
   useEffect(() => {
     initGA();
@@ -105,7 +121,7 @@ function App() {
       <TooltipProvider>
         <div className="min-h-screen flex flex-col">
           <main className="flex-1">
-            <Router language={language} setLanguage={setLanguage} />
+            <Router language={language} setLanguage={handleLanguageChange} />
           </main>
         </div>
         <Toaster />

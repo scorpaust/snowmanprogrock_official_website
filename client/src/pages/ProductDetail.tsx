@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useRoute, Link } from "wouter";
+import { useParams, Link } from "wouter";
 import { useCart } from "@/hooks/use-cart";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,14 +11,15 @@ import { ShoppingCart, ArrowLeft, Package, Music, Download } from "lucide-react"
 import type { Product, Category } from "@shared/schema";
 import { CommentSection } from "@/components/CommentSection";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface ProductDetailProps {
   language?: string;
 }
 
 export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
-  const [, params] = useRoute("/loja/produto/:id");
-  const productId = params?.id;
+  const { id: productId } = useParams<{ id: string }>();
+  const lang = normalizeLanguage(language);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const { addItem } = useCart();
   const { toast } = useToast();
@@ -144,7 +145,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
     title: productName || t.loading,
     description: productDesc ? productDesc.substring(0, 160) : undefined,
     image: productImage || undefined,
-    url: `/loja/produto/${productId}`,
+    url: routes.product(lang, productId || ""),
     type: "product",
     lang: language,
   });
@@ -211,7 +212,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
             <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
             <h1 className="text-3xl font-bold mb-4" data-testid="text-not-found">{t.productNotFound}</h1>
             <p className="text-muted-foreground mb-8">{t.productNotFoundDesc}</p>
-            <Link href="/loja">
+            <Link href={routes.store(lang)}>
               <Button data-testid="button-back-to-store">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t.backToStore}
@@ -231,7 +232,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
     <div className="min-h-screen bg-background py-12">
       <div className="container mx-auto px-4">
         <div className="mb-8">
-          <Link href="/loja">
+          <Link href={routes.store(lang)}>
             <Button variant="ghost" data-testid="button-back-to-store">
               <ArrowLeft className="mr-2 h-4 w-4" />
               {t.backToStore}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { Gallery } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface GalleryProps {
   language: string;
@@ -38,7 +39,7 @@ function getCaption(item: Gallery, language: string): string {
 
 export default function GalleryPage({ language }: GalleryProps) {
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/galeria", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.gallery(normalizeLanguage(language)), lang: language });
   const { data: gallery, isLoading } = useQuery<Gallery[]>({ queryKey: ["/api/gallery"] });
   const [activeTab, setActiveTab] = useState<'photos' | 'videos'>('photos');
   const [selectedMedia, setSelectedMedia] = useState<Gallery | null>(null);

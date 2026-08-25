@@ -17,6 +17,7 @@ import { User, Settings, ShoppingBag, Star, LogOut, Download, CreditCard, Music,
 import type { Order, OrderItem, Product } from "@shared/schema";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { AlertCircle } from "lucide-react";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface CustomerAreaProps {
   language: string;
@@ -39,6 +40,7 @@ type UserProfile = {
 };
 
 export default function CustomerArea({ language }: CustomerAreaProps) {
+  const lang = normalizeLanguage(language);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   
@@ -182,7 +184,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
       queryClient.removeQueries({ queryKey: ['/api/customer/me'] });
       queryClient.removeQueries({ queryKey: ['/api/customer/orders'] });
       queryClient.removeQueries({ queryKey: ['/api/customer/digital-purchases'] });
-      setLocation("/");
+      setLocation(routes.home(lang));
     },
   });
 
@@ -257,7 +259,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
             <CardTitle>{translate(t.loginRequired)}</CardTitle>
           </CardHeader>
           <CardContent>
-            <Link href="/auth">
+            <Link href={routes.auth(lang)}>
               <Button className="w-full" data-testid="button-go-login">
                 {translate(t.goToLogin)}
               </Button>

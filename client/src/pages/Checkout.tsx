@@ -13,16 +13,17 @@ import { Separator } from "@/components/ui/separator";
 import { ShoppingCart, CreditCard, Loader2, Trash2, LogIn } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLIC_KEY;
 const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null;
 
 interface CheckoutFormProps {
-  orderId: string;
+  returnPath: string;
   onSuccess: () => void;
 }
 
-function CheckoutForm({ orderId, onSuccess }: CheckoutFormProps) {
+function CheckoutForm({ returnPath, onSuccess }: CheckoutFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const { toast } = useToast();
@@ -41,7 +42,7 @@ function CheckoutForm({ orderId, onSuccess }: CheckoutFormProps) {
       const { error } = await stripe.confirmPayment({
         elements,
         confirmParams: {
-          return_url: `${window.location.origin}/loja/pedido/${orderId}`,
+          return_url: `${window.location.origin}${returnPath}`,
         },
       });
 
@@ -117,6 +118,7 @@ type UserProfile = {
 };
 
 export default function Checkout({ language = 'pt' }: { language?: string }) {
+  const lang = normalizeLanguage(language);
   const [, navigate] = useLocation();
   const { cart, items, total, clearCart } = useCart();
   const { toast } = useToast();
@@ -393,7 +395,7 @@ export default function Checkout({ language = 'pt' }: { language?: string }) {
   const handlePaymentSuccess = () => {
     clearCart();
     queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-    navigate(`/loja/pedido/${orderId}`);
+    navigate(routes.order(lang, orderId));
   };
 
   if (items.length === 0) {
@@ -408,7 +410,7 @@ export default function Checkout({ language = 'pt' }: { language?: string }) {
             <CardDescription>{t.empty}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate('/loja')} className="w-full" data-testid="button-go-to-shop">
+            <Button onClick={() => navigate(routes.store(lang))} className="w-full" data-testid="button-go-to-shop">
               {t.goToShop}
             </Button>
           </CardContent>
@@ -431,13 +433,13 @@ export default function Checkout({ language = 'pt' }: { language?: string }) {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground text-center">{t.register}</p>
-              <Link href="/auth">
+              <Link href={routes.auth(lang)}>
                 <Button className="w-full" data-testid="button-login-to-checkout">
                   <LogIn className="h-4 w-4 mr-2" />
                   {t.login}
                 </Button>
               </Link>
-              <Button variant="outline" onClick={() => navigate('/loja')} className="w-full" data-testid="button-back-to-shop">
+              <Button variant="outline" onClick={() => navigate(routes.store(lang))} className="w-full" data-testid="button-back-to-shop">
                 {t.goToShop}
               </Button>
             </CardContent>
@@ -557,7 +559,10 @@ export default function Checkout({ language = 'pt' }: { language?: string }) {
                 </CardHeader>
                 <CardContent>
                   <Elements stripe={stripePromise} options={{ clientSecret }}>
-                    <CheckoutForm orderId={orderId} onSuccess={handlePaymentSuccess} />
+                    <CheckoutForm
+                      returnPath={routes.order(lang, orderId)}
+                      onSuccess={handlePaymentSuccess}
+                    />
                   </Elements>
                 </CardContent>
               </Card>

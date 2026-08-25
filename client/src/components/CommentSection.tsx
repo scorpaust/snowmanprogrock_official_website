@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { MessageSquare, Send, User, Star, LogIn } from "lucide-react";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 type Comment = {
   id: string;
@@ -38,6 +39,7 @@ interface CommentSectionProps {
 }
 
 export function CommentSection({ contentType, contentId, language }: CommentSectionProps) {
+  const lang = normalizeLanguage(language);
   const { toast } = useToast();
   const [newComment, setNewComment] = useState("");
 
@@ -182,7 +184,7 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
         ) : (
           <div className="text-center py-6 bg-muted/30 rounded-lg">
             <p className="text-muted-foreground mb-4">{translate(t.loginRequired)}</p>
-            <Link href="/auth">
+            <Link href={routes.auth(lang)}>
               <Button data-testid="button-login-to-comment">
                 <LogIn className="h-4 w-4 mr-2" />
                 {translate(t.login)}

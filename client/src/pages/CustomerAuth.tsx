@@ -9,12 +9,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { User, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface CustomerAuthProps {
   language: string;
 }
 
 export default function CustomerAuth({ language }: CustomerAuthProps) {
+  const lang = normalizeLanguage(language);
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
@@ -51,7 +53,7 @@ export default function CustomerAuth({ language }: CustomerAuthProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/customer/me'] });
       toast({ title: translate(t.loginSuccess) });
-      setLocation("/cliente");
+      setLocation(routes.account(lang));
     },
     onError: (error: any) => {
       toast({ title: translate(t.error), description: error.message, variant: "destructive" });
@@ -66,7 +68,7 @@ export default function CustomerAuth({ language }: CustomerAuthProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/customer/me'] });
       toast({ title: translate(t.registerSuccess) });
-      setLocation("/cliente");
+      setLocation(routes.account(lang));
     },
     onError: (error: any) => {
       toast({ title: translate(t.error), description: error.message, variant: "destructive" });

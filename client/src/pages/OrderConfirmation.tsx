@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRoute, useSearch } from "wouter";
+import { useParams } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { CheckCircle, XCircle, Loader2, Package } from "lucide-react";
 import { Link } from "wouter";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 type Order = {
   id: string;
@@ -31,13 +32,9 @@ type OrderItem = {
   totalPrice: number;
 };
 
-export default function OrderConfirmation() {
-  const [, params] = useRoute("/loja/pedido/:orderId");
-  const searchString = useSearch();
-  const orderId = params?.orderId;
-  
-  const searchParams = new URLSearchParams(searchString);
-  const lang = searchParams.get('lang') || 'pt';
+export default function OrderConfirmation({ language = "pt" }: { language?: string }) {
+  const { orderId } = useParams<{ orderId: string }>();
+  const lang = normalizeLanguage(language);
 
   const { data: order, isLoading: orderLoading } = useQuery<Order>({
     queryKey: ["/api/orders", orderId],
@@ -82,7 +79,7 @@ export default function OrderConfirmation() {
                "Diese Bestellung konnte nicht gefunden werden."}
             </p>
             <Button asChild data-testid="button-back-to-store">
-              <Link href="/loja">
+              <Link href={routes.store(lang)}>
                 {lang === "pt" ? "Voltar à Loja" :
                  lang === "en" ? "Back to Store" :
                  lang === "es" ? "Volver a la Tienda" :
@@ -323,7 +320,7 @@ export default function OrderConfirmation() {
 
       <div className="mt-8 flex gap-4 justify-center">
         <Button asChild variant="outline" data-testid="button-continue-shopping">
-          <Link href="/loja">
+          <Link href={routes.store(lang)}>
             {lang === "pt" ? "Continuar a Comprar" :
              lang === "en" ? "Continue Shopping" :
              lang === "es" ? "Seguir Comprando" :

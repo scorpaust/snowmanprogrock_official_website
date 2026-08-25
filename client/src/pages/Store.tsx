@@ -10,6 +10,7 @@ import { ShoppingCart, Package, Music, Disc } from "lucide-react";
 import { Link } from "wouter";
 import type { Product, Category } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface StoreProps {
   language?: string;
@@ -24,8 +25,9 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 };
 
 export default function Store({ language = 'pt' }: StoreProps) {
+  const lang = normalizeLanguage(language);
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/loja", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.store(lang), lang: language });
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { addItem } = useCart();
   const { toast } = useToast();
@@ -222,7 +224,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
 
             return (
               <Card key={product.id} className="h-full flex flex-col" data-testid={`card-product-${product.id}`}>
-                <Link href={`/loja/produto/${product.id}`} data-testid={`link-product-${product.id}`}>
+                <Link href={routes.product(lang, product.id)} data-testid={`link-product-${product.id}`}>
                   <CardHeader className="p-0 cursor-pointer">
                     <div className="relative w-full h-64 overflow-hidden rounded-t-md bg-black">
                       <img
@@ -248,7 +250,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
                   </CardHeader>
                 </Link>
                 <CardContent className="flex-1 flex flex-col pt-6">
-                  <Link href={`/loja/produto/${product.id}`}>
+                  <Link href={routes.product(lang, product.id)}>
                     <CardTitle className="mb-2 cursor-pointer hover:text-primary transition-colors line-clamp-2 min-h-[3.5rem]" data-testid={`text-product-name-${product.id}`}>
                       {getProductName(product)}
                     </CardTitle>

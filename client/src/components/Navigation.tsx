@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCart } from "@/hooks/use-cart";
+import { recognizePublicPath, routes, translatePublicPath, type Language } from "@/lib/routes";
 import logoSnowman from "@assets/logo_snowman_transp_GRANDE_White_1760995391367.png";
 
 type UserProfile = {
@@ -21,12 +22,12 @@ type UserProfile = {
 };
 
 interface NavigationProps {
-  language: string;
-  setLanguage: (lang: string) => void;
+  language: Language;
+  setLanguage: (lang: Language) => void;
 }
 
 export default function Navigation({ language, setLanguage }: NavigationProps) {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { itemCount } = useCart();
   
@@ -38,14 +39,15 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
   });
 
   const menuItems = [
-    { path: "/", label: { pt: "Início", en: "Home", fr: "Accueil", es: "Inicio", de: "Startseite" } },
-    { path: "/banda", label: { pt: "Banda", en: "Band", fr: "Groupe", es: "Banda", de: "Band" } },
-    { path: "/noticias", label: { pt: "Notícias", en: "News", fr: "Actualités", es: "Noticias", de: "Nachrichten" } },
-    { path: "/eventos", label: { pt: "Eventos", en: "Events", fr: "Événements", es: "Eventos", de: "Veranstaltungen" } },
-    { path: "/galeria", label: { pt: "Galeria", en: "Gallery", fr: "Galerie", es: "Galería", de: "Galerie" } },
-    { path: "/loja", label: { pt: "Loja", en: "Store", fr: "Boutique", es: "Tienda", de: "Shop" } },
-    { path: "/contactos", label: { pt: "Contactos", en: "Contact", fr: "Contact", es: "Contacto", de: "Kontakt" } },
+    { key: "home", path: routes.home(language), label: { pt: "Início", en: "Home", fr: "Accueil", es: "Inicio", de: "Startseite" } },
+    { key: "band", path: routes.band(language), label: { pt: "Banda", en: "Band", fr: "Groupe", es: "Banda", de: "Band" } },
+    { key: "news", path: routes.news(language), label: { pt: "Notícias", en: "News", fr: "Actualités", es: "Noticias", de: "Nachrichten" } },
+    { key: "events", path: routes.events(language), label: { pt: "Eventos", en: "Events", fr: "Événements", es: "Eventos", de: "Veranstaltungen" } },
+    { key: "gallery", path: routes.gallery(language), label: { pt: "Galeria", en: "Gallery", fr: "Galerie", es: "Galería", de: "Galerie" } },
+    { key: "store", path: routes.store(language), label: { pt: "Loja", en: "Store", fr: "Boutique", es: "Tienda", de: "Shop" } },
+    { key: "contact", path: routes.contact(language), label: { pt: "Contactos", en: "Contact", fr: "Contact", es: "Contacto", de: "Kontakt" } },
   ];
+  const activeRouteKey = recognizePublicPath(location)?.key;
 
   const languages = [
     { code: "pt", label: "PT", fullName: "Português" },
@@ -64,7 +66,7 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <Link href="/" data-testid="link-logo" className="flex-shrink-0">
+            <Link href={routes.home(language)} data-testid="link-logo" className="flex-shrink-0">
               <img 
                 src={logoSnowman} 
                 alt="Snowman" 
@@ -78,13 +80,13 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
                 <Link key={item.path} href={item.path} data-testid={`link-${item.label.en.toLowerCase()}`}>
                   <span
                     className={`text-sm font-medium tracking-wide uppercase transition-colors relative group ${
-                      location === item.path
+                      activeRouteKey === item.key
                         ? "text-primary"
                         : "text-gray-300 hover:text-white"
                     }`}
                   >
                     {t(item.label)}
-                    {location === item.path && (
+                    {activeRouteKey === item.key && (
                       <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-primary"></span>
                     )}
                   </span>
@@ -95,7 +97,7 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
             {/* User, Cart, Language Switcher & Mobile Menu */}
             <div className="flex items-center gap-4">
               {/* User Account Button */}
-              <Link href={currentUser ? "/cliente" : "/auth"} data-testid="link-account">
+              <Link href={currentUser ? routes.account(language) : routes.auth(language)} data-testid="link-account">
                 {currentUser ? (
                   <Avatar className="h-8 w-8 border border-primary/30 hover:border-primary cursor-pointer transition-colors">
                     <AvatarImage src={currentUser.avatar || undefined} />
@@ -115,7 +117,7 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
               </Link>
 
               {/* Cart Button */}
-              <Link href="/loja/checkout" data-testid="link-cart">
+              <Link href={routes.checkout(language)} data-testid="link-cart">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -149,7 +151,12 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
                   {languages.map((lang) => (
                     <DropdownMenuItem
                       key={lang.code}
-                      onClick={() => setLanguage(lang.code)}
+                      onClick={() => {
+                        const nextLanguage = lang.code as Language;
+                        const translatedPath = translatePublicPath(location, nextLanguage);
+                        setLanguage(nextLanguage);
+                        if (translatedPath !== location) navigate(translatedPath);
+                      }}
                       className={`cursor-pointer ${
                         language === lang.code ? "text-primary" : "text-gray-300"
                       }`}
@@ -189,7 +196,7 @@ export default function Navigation({ language, setLanguage }: NavigationProps) {
               >
                 <span
                   className={`text-2xl font-semibold tracking-wide uppercase transition-colors ${
-                    location === item.path
+                    activeRouteKey === item.key
                       ? "text-primary"
                       : "text-gray-300 hover:text-white"
                   }`}

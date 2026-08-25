@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { Contact } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 import {
   Form,
   FormControl,
@@ -53,7 +54,7 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 
 export default function Contact({ language }: ContactProps) {
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, description: seo.description, url: "/contactos", lang: language });
+  useSEO({ title: seo.title, description: seo.description, url: routes.contact(normalizeLanguage(language)), lang: language });
   const [contactMode, setContactMode] = useState<'geral' | 'eventos' | 'parc' | 'loja' | 'imprensa'>('geral');
   const [ticketId, setTicketId] = useState<string | null>(null);
   const { toast } = useToast();

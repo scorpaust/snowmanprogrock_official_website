@@ -8,6 +8,7 @@ import type { News, Event, Gallery } from "@shared/schema";
 import logoSnowman from "@assets/logo_snowman_transp_GRANDE_White_1760995391367.png";
 import { SpotifyPlayer } from "@/components/SpotifyPlayer";
 import { useSEO } from "@/hooks/use-seo";
+import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface HomeProps {
   language: string;
@@ -22,8 +23,9 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 };
 
 export default function Home({ language }: HomeProps) {
+  const lang = normalizeLanguage(language);
   const seo = seoByLang[language] || seoByLang.pt;
-  useSEO({ title: seo.title, fullTitle: true, description: seo.description, url: "/", lang: language });
+  useSEO({ title: seo.title, fullTitle: true, description: seo.description, url: routes.home(lang), lang: language });
   const { data: news } = useQuery<News[]>({ queryKey: ["/api/news"] });
   const { data: events } = useQuery<Event[]>({ queryKey: ["/api/events"] });
   const { data: gallery } = useQuery<Gallery[]>({ queryKey: ["/api/gallery"] });
@@ -109,7 +111,7 @@ export default function Home({ language }: HomeProps) {
             <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-latest-news">
               {translate(t.latestNews)}
             </h2>
-            <Link href="/noticias">
+            <Link href={routes.news(lang)}>
               <Button variant="ghost" className="group" data-testid="button-view-all-news">
                 {translate(t.viewAll)}
                 <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -142,7 +144,7 @@ export default function Home({ language }: HomeProps) {
                           {({en: featuredNews.contentEn, fr: featuredNews.contentFr, es: featuredNews.contentEs, de: featuredNews.contentDe}[language]) || featuredNews.content}
                         </p>
                       </div>
-                      <Link href={`/noticias/${featuredNews.id}`}>
+                      <Link href={routes.newsDetail(lang, featuredNews.id)}>
                         <Button variant="outline" data-testid={`button-read-news-${featuredNews.id}`}>
                           {translate(t.readMore)}
                         </Button>
@@ -171,7 +173,7 @@ export default function Home({ language }: HomeProps) {
                     <p className="text-muted-foreground mb-4 line-clamp-2">
                       {({en: item.contentEn, fr: item.contentFr, es: item.contentEs, de: item.contentDe}[language]) || item.content}
                     </p>
-                    <Link href={`/noticias/${item.id}`}>
+                    <Link href={routes.newsDetail(lang, item.id)}>
                       <Button variant="ghost" size="sm" className="p-0" data-testid={`button-read-news-${item.id}`}>
                         {translate(t.readMore)} →
                       </Button>
@@ -195,7 +197,7 @@ export default function Home({ language }: HomeProps) {
             <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-upcoming-shows">
               {translate(t.upcomingShows)}
             </h2>
-            <Link href="/eventos">
+            <Link href={routes.events(lang)}>
               <Button variant="ghost" className="group" data-testid="button-view-all-events">
                 {translate(t.viewAll)}
                 <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -253,7 +255,7 @@ export default function Home({ language }: HomeProps) {
             <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-gallery">
               {translate(t.gallery)}
             </h2>
-            <Link href="/galeria">
+            <Link href={routes.gallery(lang)}>
               <Button variant="ghost" className="group" data-testid="button-view-all-gallery">
                 {translate(t.viewAll)}
                 <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -264,7 +266,7 @@ export default function Home({ language }: HomeProps) {
           {recentPhotos.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               {recentPhotos.map((photo) => (
-                <Link key={photo.id} href="/galeria">
+                <Link key={photo.id} href={routes.gallery(lang)}>
                   <div
                     className="aspect-square bg-gray-900 rounded-md overflow-hidden hover-elevate cursor-pointer"
                     data-testid={`img-gallery-preview-${photo.id}`}
