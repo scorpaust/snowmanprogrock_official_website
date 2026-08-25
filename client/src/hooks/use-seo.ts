@@ -56,7 +56,7 @@ const localeMap: Record<string, string> = {
 
 const defaultTitle = "Snowman - Banda de Rock Progressivo de Portugal";
 const defaultDescription = "Snowman é uma banda de rock progressivo de Portugal. Descobre a nossa música, próximos concertos, notícias e loja oficial.";
-const defaultImage = "/og-image.png";
+const defaultImage = "/social-preview.jpg";
 
 export function useSEO({ title, fullTitle = false, description, image, url, type = "website", locale, lang }: SEOProps) {
   useEffect(() => {
