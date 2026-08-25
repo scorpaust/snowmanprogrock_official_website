@@ -60,10 +60,17 @@ export function registerAuthRoutes(app: Express) {
         req.session.username = user.username;
         req.session.role = user.role;
 
-        res.json({
-          id: user.id,
-          username: user.username,
-          role: user.role,
+        req.session.save((saveError) => {
+          if (saveError) {
+            console.error("Error saving login session:", saveError);
+            return res.status(500).json({ error: "Session creation failed" });
+          }
+
+          res.json({
+            id: user.id,
+            username: user.username,
+            role: user.role,
+          });
         });
       });
     } catch (error) {
