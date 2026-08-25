@@ -304,29 +304,38 @@ export default function NewsManagement() {
   };
 
   const handleImageUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
-    if (result.successful && result.successful.length > 0) {
-      const uploadURL = result.successful[0].uploadURL;
-      if (uploadURL) {
-        try {
-          const response = await apiRequest("POST", "/api/objects/normalize-path", { uploadURL });
-          if (!response.ok) {
-            throw new Error("Failed to normalize path");
-          }
-          const data = await response.json();
-          const currentImages = form.getValues("images") || [];
-          form.setValue("images", [...currentImages, data.objectPath]);
-          toast({
-            title: "Upload concluído",
-            description: "Imagem carregada com sucesso.",
-          });
-        } catch (error) {
-          console.error("Error normalizing path:", error);
-          toast({
-            title: "Erro",
-            description: "Falha ao processar imagem.",
-            variant: "destructive",
-          });
-        }
+    const uploadedFiles = result.successful?.filter((file) => file.uploadURL) || [];
+    if (uploadedFiles.length > 0) {
+      try {
+        const newImages = await Promise.all(
+          uploadedFiles.map(async (file) => {
+            const uploadURL = file.uploadURL!;
+            const response = await apiRequest("POST", "/api/objects/normalize-path", { uploadURL });
+            if (!response.ok) {
+              throw new Error("Failed to normalize path");
+            }
+            const data = await response.json();
+            return data.objectPath as string;
+          })
+        );
+
+        const currentImages = form.getValues("images") || [];
+        form.setValue("images", [...currentImages, ...newImages], {
+          shouldDirty: true,
+          shouldTouch: true,
+          shouldValidate: true,
+        });
+        toast({
+          title: "Upload concluído",
+          description: `${newImages.length} ${newImages.length === 1 ? "imagem carregada" : "imagens carregadas"} com sucesso.`,
+        });
+      } catch (error) {
+        console.error("Error normalizing paths:", error);
+        toast({
+          title: "Erro",
+          description: "Falha ao processar uma ou mais imagens.",
+          variant: "destructive",
+        });
       }
     }
   };
@@ -573,7 +582,7 @@ export default function NewsManagement() {
                           </div>
                         )}
                         <ObjectUploader
-                          maxNumberOfFiles={1}
+                          maxNumberOfFiles={10}
                           maxFileSize={5242880}
                           accept={["image/jpeg", "image/png", "image/webp", "image/gif"]}
                           onGetUploadParameters={handleGetUploadURL}
@@ -582,10 +591,10 @@ export default function NewsManagement() {
                           data-testid="button-upload-image"
                         >
                           <Upload className="h-4 w-4 mr-2" />
-                          Carregar Imagem
+                          Carregar Imagens
                         </ObjectUploader>
                       </div>
-                      <FormDescription>A primeira imagem será a imagem principal da notícia.</FormDescription>
+                      <FormDescription>Pode selecionar até 10 imagens de uma vez. A primeira será a imagem principal da notícia.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
