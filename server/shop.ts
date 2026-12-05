@@ -26,7 +26,7 @@ const keyMode = (key: string, kinds: string) => new RegExp(`^(${kinds})_(test|li
 export function stripePublicKey(): string | null {
   const pub = process.env.STRIPE_PUBLIC_KEY ?? "";
   const mode = keyMode(pub, "pk");
-  return mode && mode === keyMode(process.env.STRIPE_SECRET_KEY ?? "", "sk|rk") ? pub : null;
+  return mode && mode === keyMode(process.env.STRIPE_SECRET_KEY ?? "", "sk|rk[a-z]*") ? pub : null;
 }
 
 // A compra só abre quando o responsável a ativa e o Stripe está completo.
@@ -37,7 +37,7 @@ export function isStoreOpen(): boolean {
   // Os textos legais têm de estar aprovados pelo responsável.
   if (process.env.LEGAL_APPROVED !== "true") return false;
   // Dinheiro real só no site verdadeiro, nunca numa página de teste.
-  return process.env.APP_ENV === "production" || /^(sk|rk)_test_/.test(key);
+  return process.env.APP_ENV === "production" || keyMode(key, "sk|rk[a-z]*") === "test";
 }
 
 // Um produto digital só se vende com ficheiro próprio guardado no site.

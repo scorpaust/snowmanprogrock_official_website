@@ -354,6 +354,13 @@ it("uma chave real só funciona no site verdadeiro", () => {
   expect(shop.isStoreOpen()).toBe(true);
 });
 
+it("aceita chaves restritas de sandbox", () => {
+  vi.stubEnv("STRIPE_SECRET_KEY", "rkcs_test_x");
+  expect(shop.isStoreOpen()).toBe(true);
+  vi.stubEnv("STRIPE_SECRET_KEY", "rkcs_live_x");
+  expect(shop.isStoreOpen()).toBe(false);
+});
+
 it("a chave pública vem do servidor e tem de ser do mesmo modo que a secreta", async () => {
   expect((await request(app).get("/api/shop/config")).body).toMatchObject({ open: true, stripeKey: "pk_test_x" });
   vi.stubEnv("STRIPE_PUBLIC_KEY", "pk_live_x");
