@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { imageUrl } from "@/components/ContentImage";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import { MessageSquare, Send, User, Star, LogIn } from "lucide-react";
 import { normalizeLanguage, routes } from "@/lib/routes";
 
@@ -51,6 +52,7 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
     sending: { pt: "A enviar...", en: "Sending...", fr: "Envoi...", es: "Enviando...", de: "Senden..." },
     success: { pt: "Comentário enviado! Aguarda aprovação.", en: "Comment submitted! Awaiting approval.", fr: "Commentaire envoyé! En attente d'approbation.", es: "¡Comentario enviado! Pendiente de aprobación.", de: "Kommentar gesendet! Wartet auf Genehmigung." },
     error: { pt: "Erro ao enviar comentário", en: "Error submitting comment", fr: "Erreur lors de l'envoi", es: "Error al enviar comentario", de: "Fehler beim Senden" },
+    tooMany: { pt: "Enviaste muitos comentários. Tenta daqui a uma hora.", en: "You sent too many comments. Try again in an hour.", fr: "Trop de commentaires envoyés. Réessayez dans une heure.", es: "Has enviado muchos comentarios. Inténtalo dentro de una hora.", de: "Zu viele Kommentare. Versuchen Sie es in einer Stunde erneut." },
     minLength: { pt: "Comentário deve ter pelo menos 10 caracteres", en: "Comment must be at least 10 characters", fr: "Le commentaire doit contenir au moins 10 caractères", es: "El comentario debe tener al menos 10 caracteres", de: "Kommentar muss mindestens 10 Zeichen haben" },
     loginRequired: { pt: "Inicia sessão para comentar", en: "Login to comment", fr: "Connectez-vous pour commenter", es: "Inicia sesión para comentar", de: "Melden Sie sich an, um zu kommentieren" },
     login: { pt: "Entrar", en: "Login", fr: "Connexion", es: "Entrar", de: "Anmelden" },
@@ -75,12 +77,11 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
   });
 
   const { data: allComments = [] } = useQuery<Comment[]>({
-    queryKey: ['/api/comments'],
+    queryKey: ['/api/comments', contentType, contentId],
+    queryFn: async () => (await apiRequest("GET", `/api/comments?contentType=${contentType}&contentId=${encodeURIComponent(contentId)}`)).json(),
   });
 
-  const approvedComments = allComments.filter(
-    c => c.contentType === contentType && c.contentId === contentId && c.isApproved === 1
-  );
+  const approvedComments = allComments;
 
   const submitMutation = useMutation({
     mutationFn: async (comment: string) => {
@@ -93,13 +94,13 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/comments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/comments', contentType, contentId] });
       queryClient.invalidateQueries({ queryKey: ['/api/customer/me'] });
       toast({ title: translate(t.success) });
       setNewComment("");
     },
-    onError: () => {
-      toast({ title: translate(t.error), variant: "destructive" });
+    onError: (error: Error) => {
+      toast({ title: translate(error instanceof ApiError && error.status === 429 ? t.tooMany : t.error), variant: "destructive" });
     },
   });
 
@@ -142,7 +143,7 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex items-start gap-4">
               <Avatar className="h-10 w-10 border border-primary/30">
-                <AvatarImage src={currentUser.avatar || undefined} />
+                <AvatarImage src={currentUser.avatar ? imageUrl(currentUser.avatar, 400) : undefined} />
                 <AvatarFallback>
                   <User className="h-5 w-5" />
                 </AvatarFallback>
@@ -204,7 +205,7 @@ export function CommentSection({ contentType, contentId, language }: CommentSect
               return (
                 <div key={comment.id} className="flex gap-4 p-4 bg-muted/30 rounded-lg" data-testid={`comment-${comment.id}`}>
                   <Avatar className="h-10 w-10">
-                    <AvatarImage src={comment.userAvatar || undefined} />
+                    <AvatarImage src={comment.userAvatar ? imageUrl(comment.userAvatar, 400) : undefined} />
                     <AvatarFallback>
                       <User className="h-5 w-5" />
                     </AvatarFallback>

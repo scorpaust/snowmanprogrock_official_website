@@ -14,7 +14,9 @@ export type PublicRouteKey =
   | "checkout"
   | "order"
   | "auth"
-  | "account";
+  | "account"
+  | "privacy"
+  | "terms";
 
 export const publicRouteKeys: PublicRouteKey[] = [
   "home",
@@ -30,6 +32,8 @@ export const publicRouteKeys: PublicRouteKey[] = [
   "order",
   "auth",
   "account",
+  "privacy",
+  "terms",
 ];
 
 type RouteParams = {
@@ -52,6 +56,8 @@ const routePatterns: Record<PublicRouteKey, Record<Language, string>> = {
   order: { pt: "/loja/pedido/:orderId", en: "/store/order/:orderId", fr: "/boutique/commande/:orderId", es: "/tienda/pedido/:orderId", de: "/shop/bestellung/:orderId" },
   auth: { pt: "/auth", en: "/auth", fr: "/connexion", es: "/autenticacion", de: "/anmeldung" },
   account: { pt: "/cliente", en: "/account", fr: "/compte", es: "/cuenta", de: "/konto" },
+  privacy: { pt: "/privacidade", en: "/privacy", fr: "/confidentialite", es: "/privacidad", de: "/datenschutz" },
+  terms: { pt: "/condicoes-de-venda", en: "/terms-of-sale", fr: "/conditions-de-vente", es: "/condiciones-de-venta", de: "/agb" },
 };
 
 export const isLanguage = (value: string | null | undefined): value is Language =>
@@ -79,6 +85,8 @@ export const routes = {
   order: (language: Language, orderId: string) => build("order", language, { orderId }),
   auth: (language: Language) => build("auth", language),
   account: (language: Language) => build("account", language),
+  privacy: (language: Language) => build("privacy", language),
+  terms: (language: Language) => build("terms", language),
 } satisfies Record<PublicRouteKey, (...args: any[]) => string>;
 
 export const getRoutePatterns = (key: PublicRouteKey): string[] =>

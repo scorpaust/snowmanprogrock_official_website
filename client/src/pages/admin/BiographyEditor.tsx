@@ -23,8 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import type { Biography } from "@shared/schema";
 import { insertBiographySchema } from "@shared/schema";
-import { ObjectUploader } from "@/components/ObjectUploader";
-import type { UploadResult } from "@uppy/core";
+import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 
 type BiographyForm = z.infer<typeof insertBiographySchema>;
 
@@ -98,19 +97,8 @@ export default function BiographyEditor() {
     },
   });
 
-  const handleGetUploadURL = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload", {});
-    if (!response.ok) {
-      throw new Error("Failed to get upload URL");
-    }
-    const data = await response.json();
-    return {
-      method: "PUT" as const,
-      url: data.uploadURL,
-    };
-  };
 
-  const handleUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+  const handleUploadComplete = async (result: UploadResult) => {
     if (result.successful && result.successful.length > 0) {
       const uploadURL = result.successful[0].uploadURL;
       if (uploadURL) {
@@ -199,9 +187,9 @@ export default function BiographyEditor() {
                           )}
                           <div className="flex gap-2 items-center flex-wrap">
                             <ObjectUploader
+                              kind="image"
                               maxNumberOfFiles={1}
                               maxFileSize={10485760}
-                              onGetUploadParameters={handleGetUploadURL}
                               onComplete={handleUploadComplete}
                               variant="outline"
                             >

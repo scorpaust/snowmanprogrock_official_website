@@ -1,10 +1,21 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-async function throwIfResNotOk(res: Response) {
-  if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
   }
+}
+
+async function throwIfResNotOk(res: Response) {
+  if (res.ok) return;
+  const text = await res.text();
+  let message = res.statusText;
+  try {
+    message = JSON.parse(text).error || message;
+  } catch {
+    // Não é JSON: fica o texto do estado.
+  }
+  throw new ApiError(res.status, message);
 }
 
 export async function apiRequest(

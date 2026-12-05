@@ -48,11 +48,10 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Newspaper, Plus, Pencil, Trash2, Star, Upload, X, Image, Video, Link2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ObjectUploader } from "@/components/ObjectUploader";
+import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 import type { News, InsertNews } from "@shared/schema";
 import { insertNewsSchema } from "@shared/schema";
 import { format } from "date-fns";
-import type { UploadResult } from "@uppy/core";
 
 const MAX_CONTENT = 800;
 const MAX_PARAGRAPH = 350;
@@ -291,19 +290,8 @@ export default function NewsManagement() {
     }
   };
 
-  const handleGetUploadURL = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload", {});
-    if (!response.ok) {
-      throw new Error("Failed to get upload URL");
-    }
-    const data = await response.json();
-    return {
-      method: "PUT" as const,
-      url: data.uploadURL,
-    };
-  };
 
-  const handleImageUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+  const handleImageUploadComplete = async (result: UploadResult) => {
     const uploadedFiles = result.successful?.filter((file) => file.uploadURL) || [];
     if (uploadedFiles.length > 0) {
       try {
@@ -582,10 +570,10 @@ export default function NewsManagement() {
                           </div>
                         )}
                         <ObjectUploader
+                          kind="image"
                           maxNumberOfFiles={10}
                           maxFileSize={5242880}
                           accept={["image/jpeg", "image/png", "image/webp", "image/gif"]}
-                          onGetUploadParameters={handleGetUploadURL}
                           onComplete={handleImageUploadComplete}
                           variant="outline"
                           data-testid="button-upload-image"

@@ -1,212 +1,155 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Menu, X, ShoppingCart, User } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Menu, ShoppingCart, User, X } from "lucide-react";
+import { imageUrl } from "@/components/ContentImage";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useCart } from "@/hooks/use-cart";
 import { recognizePublicPath, routes, translatePublicPath, type Language } from "@/lib/routes";
-import logoSnowman from "@assets/logo_snowman_transp_GRANDE_White_1760995391367.png";
+import { uiText } from "@/lib/ui-text";
+import logoSnowman from "@assets/logo-snowman-160.webp";
 
-type UserProfile = {
-  id: string;
-  name: string;
-  avatar: string | null;
-};
+type UserProfile = { id: string; name: string; avatar: string | null };
 
-interface NavigationProps {
-  language: Language;
-  setLanguage: (lang: Language) => void;
-}
+const LANGUAGES: { code: Language; name: string }[] = [
+  { code: "pt", name: "Português" },
+  { code: "en", name: "English" },
+  { code: "fr", name: "Français" },
+  { code: "es", name: "Español" },
+  { code: "de", name: "Deutsch" },
+];
+const KEYS = ["home", "band", "news", "events", "gallery", "store", "contact"] as const;
 
-export default function Navigation({ language, setLanguage }: NavigationProps) {
+export default function Navigation({ language, setLanguage }: { language: Language; setLanguage: (lang: Language) => void }) {
+  const t = uiText[language].nav;
   const [location, navigate] = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const firstLink = useRef<HTMLAnchorElement>(null);
   const { itemCount } = useCart();
-  
-  const { data: currentUser } = useQuery<UserProfile>({
-    queryKey: ['/api/customer/me'],
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
+  const { data: user } = useQuery<UserProfile>({ queryKey: ["/api/customer/me"], retry: false, staleTime: 0, gcTime: 0 });
+  const active = recognizePublicPath(location)?.key;
 
-  const menuItems = [
-    { key: "home", path: routes.home(language), label: { pt: "Início", en: "Home", fr: "Accueil", es: "Inicio", de: "Startseite" } },
-    { key: "band", path: routes.band(language), label: { pt: "Banda", en: "Band", fr: "Groupe", es: "Banda", de: "Band" } },
-    { key: "news", path: routes.news(language), label: { pt: "Notícias", en: "News", fr: "Actualités", es: "Noticias", de: "Nachrichten" } },
-    { key: "events", path: routes.events(language), label: { pt: "Eventos", en: "Events", fr: "Événements", es: "Eventos", de: "Veranstaltungen" } },
-    { key: "gallery", path: routes.gallery(language), label: { pt: "Galeria", en: "Gallery", fr: "Galerie", es: "Galería", de: "Galerie" } },
-    { key: "store", path: routes.store(language), label: { pt: "Loja", en: "Store", fr: "Boutique", es: "Tienda", de: "Shop" } },
-    { key: "contact", path: routes.contact(language), label: { pt: "Contactos", en: "Contact", fr: "Contact", es: "Contacto", de: "Kontakt" } },
-  ];
-  const activeRouteKey = recognizePublicPath(location)?.key;
+  // Fecha ao mudar de página.
+  useEffect(() => setOpen(false), [location]);
 
-  const languages = [
-    { code: "pt", label: "PT", fullName: "Português" },
-    { code: "en", label: "EN", fullName: "English" },
-    { code: "fr", label: "FR", fullName: "Français" },
-    { code: "es", label: "ES", fullName: "Español" },
-    { code: "de", label: "DE", fullName: "Deutsch" },
-  ];
+  // Menu do telemóvel: Esc fecha, a página por trás não se desloca, o foco entra e volta.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    firstLink.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [open]);
 
-  const t = (key: any) => key[language as keyof typeof key] || key.pt;
+  const links = (mobile: boolean) => KEYS.map((key, i) => (
+    <Link
+      key={key}
+      href={routes[key](language)}
+      ref={mobile && i === 0 ? firstLink : undefined}
+      aria-current={active === key ? "page" : undefined}
+      data-testid={`link-${mobile ? "mobile-" : ""}${key}`}
+      className={mobile
+        ? `font-display text-3xl font-semibold uppercase tracking-wide ${active === key ? "text-primary" : "text-gray-200 hover:text-white"}`
+        : `relative py-2 text-sm font-medium uppercase tracking-wide transition-colors ${active === key ? "text-white after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-primary" : "text-gray-300 hover:text-white"}`}
+    >
+      {t[key]}
+    </Link>
+  ));
 
   return (
     <>
-      {/* Desktop Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-black/80 border-b border-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <Link href={routes.home(language)} data-testid="link-logo" className="flex-shrink-0">
-              <img 
-                src={logoSnowman} 
-                alt="Snowman" 
-                className="h-10 sm:h-12 lg:h-14 w-auto hover-elevate active-elevate-2 transition-all"
-              />
-            </Link>
+      <a href="#conteudo" className="sr-only z-[70] rounded-md bg-primary px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        {t.skip}
+      </a>
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-black/95">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link href={routes.home(language)} data-testid="link-logo" className="shrink-0">
+            <img src={logoSnowman} alt="Snowman" className="h-10 w-auto sm:h-12" width={96} height={48} />
+          </Link>
 
-            {/* Desktop Menu */}
-            <div className="hidden lg:flex items-center gap-4 xl:gap-8">
-              {menuItems.map((item) => (
-                <Link key={item.path} href={item.path} data-testid={`link-${item.label.en.toLowerCase()}`}>
-                  <span
-                    className={`text-sm font-medium tracking-wide uppercase transition-colors relative group ${
-                      activeRouteKey === item.key
-                        ? "text-primary"
-                        : "text-gray-300 hover:text-white"
-                    }`}
-                  >
-                    {t(item.label)}
-                    {activeRouteKey === item.key && (
-                      <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-primary"></span>
-                    )}
-                  </span>
-                </Link>
-              ))}
-            </div>
+          <nav aria-label={t.main} className="hidden items-center gap-6 lg:flex xl:gap-8">{links(false)}</nav>
 
-            {/* User, Cart, Language Switcher & Mobile Menu */}
-            <div className="flex items-center gap-4">
-              {/* User Account Button */}
-              <Link href={currentUser ? routes.account(language) : routes.auth(language)} data-testid="link-account">
-                {currentUser ? (
-                  <Avatar className="h-8 w-8 border border-primary/30 hover:border-primary cursor-pointer transition-colors">
-                    <AvatarImage src={currentUser.avatar || undefined} />
-                    <AvatarFallback className="bg-primary/20">
-                      <User className="h-4 w-4 text-primary" />
-                    </AvatarFallback>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Button variant="ghost" size="icon" asChild>
+              <Link href={user ? routes.account(language) : routes.auth(language)} aria-label={user ? t.account : t.login} data-testid="link-account">
+                {user ? (
+                  <Avatar className="h-8 w-8 border border-primary/40">
+                    <AvatarImage src={user.avatar ? imageUrl(user.avatar, 400) : undefined} alt="" />
+                    <AvatarFallback className="bg-primary/20"><User className="h-4 w-4" aria-hidden /></AvatarFallback>
                   </Avatar>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-gray-300 hover:text-white"
-                  >
-                    <User className="h-5 w-5" />
-                  </Button>
+                ) : <User className="h-5 w-5" aria-hidden />}
+              </Link>
+            </Button>
+
+            <Button variant="ghost" size="icon" asChild className="relative">
+              <Link href={routes.checkout(language)} aria-label={t.cart(itemCount)} data-testid="link-cart">
+                <ShoppingCart className="h-5 w-5" aria-hidden />
+                {itemCount > 0 && (
+                  <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-white" data-testid="badge-cart-count">
+                    {itemCount}
+                  </span>
                 )}
               </Link>
+            </Button>
 
-              {/* Cart Button */}
-              <Link href={routes.checkout(language)} data-testid="link-cart">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative text-gray-300 hover:text-white"
-                >
-                  <ShoppingCart className="h-5 w-5" />
-                  {itemCount > 0 && (
-                    <Badge
-                      variant="destructive"
-                      className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
-                      data-testid="badge-cart-count"
-                    >
-                      {itemCount}
-                    </Badge>
-                  )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="font-semibold uppercase" aria-label={`${language.toUpperCase()}, ${t.language}: ${LANGUAGES.find((l) => l.code === language)?.name}`} data-testid="button-language-toggle">
+                  {language}
                 </Button>
-              </Link>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid="button-language-toggle"
-                    className="text-gray-300 hover:text-white font-semibold uppercase"
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {LANGUAGES.map((l) => (
+                  <DropdownMenuItem
+                    key={l.code}
+                    lang={l.code}
+                    onSelect={() => {
+                      const next = translatePublicPath(location, l.code);
+                      setLanguage(l.code);
+                      if (next !== location) navigate(next);
+                    }}
+                    className={language === l.code ? "text-primary" : ""}
+                    data-testid={`menu-item-${l.code}`}
                   >
-                    {language.toUpperCase()}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-black/95 border-gray-800">
-                  {languages.map((lang) => (
-                    <DropdownMenuItem
-                      key={lang.code}
-                      onClick={() => {
-                        const nextLanguage = lang.code as Language;
-                        const translatedPath = translatePublicPath(location, nextLanguage);
-                        setLanguage(nextLanguage);
-                        if (translatedPath !== location) navigate(translatedPath);
-                      }}
-                      className={`cursor-pointer ${
-                        language === lang.code ? "text-primary" : "text-gray-300"
-                      }`}
-                      data-testid={`menu-item-${lang.code}`}
-                    >
-                      {lang.label} - {lang.fullName}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    {l.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-              {/* Mobile Menu Button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden text-gray-300 hover:text-white"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                data-testid="button-mobile-menu"
-              >
-                {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-              </Button>
-            </div>
+            <Button
+              ref={menuButton}
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-controls="menu-movel"
+              aria-label={open ? t.closeMenu : t.openMenu}
+              data-testid="button-mobile-menu"
+            >
+              {open ? <X className="h-6 w-6" aria-hidden /> : <Menu className="h-6 w-6" aria-hidden />}
+            </Button>
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 bg-black/95 backdrop-blur-lg lg:hidden">
-          <div className="flex flex-col items-center justify-center h-full gap-8">
-            {menuItems.map((item) => (
-              <Link
-                key={item.path}
-                href={item.path}
-                onClick={() => setMobileMenuOpen(false)}
-                data-testid={`link-mobile-${item.label.en.toLowerCase()}`}
-              >
-                <span
-                  className={`text-2xl font-semibold tracking-wide uppercase transition-colors ${
-                    activeRouteKey === item.key
-                      ? "text-primary"
-                      : "text-gray-300 hover:text-white"
-                  }`}
-                >
-                  {t(item.label)}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
+      {open && (
+        <nav id="menu-movel" aria-label={t.main} className="fixed inset-0 top-16 z-40 flex flex-col items-center justify-center gap-7 bg-black lg:hidden">
+          {links(true)}
+        </nav>
       )}
     </>
   );

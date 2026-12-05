@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorPage } from "@/components/PageState";
+import { ContentImage, imageUrl } from "@/components/ContentImage";
 import type { Biography, BandMember } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Loader2 } from "lucide-react";
@@ -21,7 +23,7 @@ export default function Band({ language }: BandProps) {
   const seo = seoByLang[language] || seoByLang.pt;
   useSEO({ title: seo.title, description: seo.description, url: routes.band(normalizeLanguage(language)), lang: language });
   const { data: biography } = useQuery<Biography>({ queryKey: ["/api/biography"] });
-  const { data: members = [], isLoading: membersLoading } = useQuery<BandMember[]>({ 
+  const { data: members = [], isLoading: membersLoading, isError, refetch } = useQuery<BandMember[]>({ 
     queryKey: ["/api/band-members"] 
   });
 
@@ -68,26 +70,29 @@ export default function Band({ language }: BandProps) {
       .slice(0, 2);
   };
 
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
+
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-16">
-          <h1 className="text-6xl md:text-7xl font-bold tracking-tight uppercase mb-8" data-testid="text-band-title">
+          <h1 className="page-title mb-8" data-testid="text-band-title">
             {translate(t.title)}
           </h1>
         </div>
 
         <div className="mb-16 aspect-[21/9] bg-gray-900 rounded-md overflow-hidden">
           {biography?.bandImage ? (
-            <img
+            <ContentImage
               src={biography.bandImage}
+              sizes="100vw"
               alt="Snowman Band"
               className="w-full h-full object-cover"
               data-testid="img-band"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-800 to-gray-900">
-              <span className="text-6xl md:text-8xl font-bold text-gray-700 tracking-widest" data-testid="text-band-placeholder">
+              <span className="font-display text-5xl font-bold tracking-widest text-gray-600 sm:text-7xl md:text-8xl" data-testid="text-band-placeholder">
                 SNOWMAN
               </span>
             </div>
@@ -128,7 +133,7 @@ export default function Band({ language }: BandProps) {
                   <div className="aspect-square mb-4 hover-elevate">
                     <Avatar className="w-full h-full">
                       <AvatarImage 
-                        src={member.image || undefined} 
+                        src={member.image ? imageUrl(member.image, 400) : undefined} 
                         alt={member.name}
                         className="object-cover"
                       />

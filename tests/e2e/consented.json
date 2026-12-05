@@ -1,0 +1,7 @@
+{
+  "cookies": [],
+  "origins": [
+    { "origin": "http://127.0.0.1:4173", "localStorage": [{ "name": "snowman_consent_v1", "value": "{\"analytics\":false,\"media\":false}" }] },
+    { "origin": "http://snowman.test:4173", "localStorage": [{ "name": "snowman_consent_v1", "value": "{\"analytics\":false,\"media\":false}" }] }
+  ]
+}

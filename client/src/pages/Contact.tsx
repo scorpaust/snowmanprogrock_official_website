@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { ApiError, apiRequest } from "@/lib/queryClient";
 import type { Contact } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
 import { normalizeLanguage, routes } from "@/lib/routes";
@@ -84,6 +84,12 @@ export default function Contact({ language }: ContactProps) {
       outletName: { pt: "Nome da Publicação/Outlet", en: "Publication/Outlet Name", fr: "Nom de la Publication/Média", es: "Nombre de la Publicación/Medio", de: "Name der Publikation/Medien" },
       deadline: { pt: "Prazo", en: "Deadline", fr: "Date Limite", es: "Fecha Límite", de: "Frist" },
     },
+    sendError: {
+      title: { pt: "A mensagem não foi enviada", en: "The message was not sent", fr: "Le message n'a pas été envoyé", es: "El mensaje no se ha enviado", de: "Die Nachricht wurde nicht gesendet" },
+      tooMany: { pt: "Enviaste muitas mensagens. Tenta daqui a uma hora.", en: "You sent too many messages. Try again in an hour.", fr: "Trop de messages envoyés. Réessayez dans une heure.", es: "Has enviado muchos mensajes. Inténtalo dentro de una hora.", de: "Zu viele Nachrichten. Versuchen Sie es in einer Stunde erneut." },
+      invalid: { pt: "Confirma os campos do formulário.", en: "Check the form fields.", fr: "Vérifiez les champs du formulaire.", es: "Revisa los campos del formulario.", de: "Prüfen Sie die Formularfelder." },
+      retry: { pt: "Tenta de novo daqui a pouco. O teu texto ficou guardado.", en: "Try again in a moment. Your text has been kept.", fr: "Réessayez dans un instant. Votre texte est conservé.", es: "Inténtalo de nuevo en un momento. Tu texto se ha guardado.", de: "Versuchen Sie es gleich erneut. Ihr Text bleibt erhalten." },
+    },
     success: {
       title: { pt: "Mensagem enviada!", en: "Message sent!", fr: "Message envoyé!", es: "¡Mensaje enviado!", de: "Nachricht gesendet!" },
       description: { pt: "Obrigado pelo seu contacto. Receberá uma resposta em breve.", en: "Thank you for your message. You will receive a response soon.", fr: "Merci pour votre message. Vous recevrez une réponse bientôt.", es: "Gracias por su mensaje. Recibirá una respuesta pronto.", de: "Danke für Ihre Nachricht. Sie erhalten bald eine Antwort." },
@@ -126,10 +132,10 @@ export default function Contact({ language }: ContactProps) {
         description: translate(t.success.description),
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
+        title: translate(t.sendError.title),
+        description: translate(error instanceof ApiError && error.status === 429 ? t.sendError.tooMany : error instanceof ApiError && error.status === 400 ? t.sendError.invalid : t.sendError.retry),
         variant: "destructive",
       });
     },
@@ -149,7 +155,7 @@ export default function Contact({ language }: ContactProps) {
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-6xl md:text-7xl font-bold tracking-tight uppercase mb-16" data-testid="text-contact-title">
+        <h1 className="page-title mb-12" data-testid="text-contact-title">
           {translate(t.title)}
         </h1>
 

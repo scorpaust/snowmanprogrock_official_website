@@ -51,10 +51,9 @@ const typeLabels: Record<string, string> = {
 };
 
 const statusLabels: Record<string, string> = {
-  new: "Novo",
-  read: "Lido",
-  replied: "Respondido",
-  closed: "Fechado",
+  received: "Recebido",
+  pending: "Pendente",
+  resolved: "Resolvido",
 };
 
 export default function ContactsManagement() {
@@ -106,17 +105,11 @@ export default function ContactsManagement() {
 
   const handleViewContact = (contact: Contact) => {
     setSelectedContact(contact);
-    if (contact.status === "new") {
-      handleStatusChange(contact.id, "read");
-    }
   };
 
   const filteredContacts = contacts.filter((contact) => {
     if (filter === "all") return true;
-    if (filter === "new") return contact.status === "new";
-    if (filter === "read") return contact.status === "read";
-    if (filter === "replied") return contact.status === "replied";
-    if (filter === "closed") return contact.status === "closed";
+    if (filter in statusLabels) return contact.status === filter;
     return contact.type === filter;
   });
 
@@ -132,11 +125,11 @@ export default function ContactsManagement() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case "new":
+      case "received":
         return <Badge variant="default" className="bg-blue-500">{statusLabels[status]}</Badge>;
-      case "read":
+      case "pending":
         return <Badge variant="secondary">{statusLabels[status]}</Badge>;
-      case "replied":
+      case "resolved":
         return <Badge variant="default" className="bg-green-500">{statusLabels[status]}</Badge>;
       case "closed":
         return <Badge variant="outline">{statusLabels[status]}</Badge>;
@@ -185,7 +178,7 @@ export default function ContactsManagement() {
           <div className="flex gap-2 text-sm">
             <Badge variant="secondary">Total: {contacts.length}</Badge>
             <Badge variant="default" className="bg-blue-500">
-              Novos: {contacts.filter((c) => c.status === "new").length}
+              Recebidos: {contacts.filter((c) => c.status === "received").length}
             </Badge>
           </div>
         </div>
@@ -195,15 +188,11 @@ export default function ContactsManagement() {
             <TabsTrigger value="all" data-testid="tab-all">
               Todos ({contacts.length})
             </TabsTrigger>
-            <TabsTrigger value="new" data-testid="tab-new">
-              Novos ({contacts.filter((c) => c.status === "new").length})
-            </TabsTrigger>
-            <TabsTrigger value="read" data-testid="tab-read">
-              Lidos ({contacts.filter((c) => c.status === "read").length})
-            </TabsTrigger>
-            <TabsTrigger value="replied" data-testid="tab-replied">
-              Respondidos ({contacts.filter((c) => c.status === "replied").length})
-            </TabsTrigger>
+            {Object.entries(statusLabels).map(([value, label]) => (
+              <TabsTrigger key={value} value={value} data-testid={`tab-${value}`}>
+                {label} ({contacts.filter((c) => c.status === value).length})
+              </TabsTrigger>
+            ))}
           </TabsList>
 
           <TabsContent value={filter} className="mt-4">
@@ -220,7 +209,7 @@ export default function ContactsManagement() {
                   <Card
                     key={contact.id}
                     className={`cursor-pointer transition-colors hover:bg-muted/50 ${
-                      contact.status === "new" ? "border-l-4 border-l-blue-500" : ""
+                      contact.status === "received" ? "border-l-4 border-l-blue-500" : ""
                     }`}
                     onClick={() => handleViewContact(contact)}
                     data-testid={`card-contact-${contact.id}`}
@@ -340,10 +329,9 @@ export default function ContactsManagement() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="new">Novo</SelectItem>
-                        <SelectItem value="read">Lido</SelectItem>
-                        <SelectItem value="replied">Respondido</SelectItem>
-                        <SelectItem value="closed">Fechado</SelectItem>
+                        {Object.entries(statusLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>

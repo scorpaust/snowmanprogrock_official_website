@@ -1,121 +1,62 @@
-import { Facebook, Instagram, Youtube } from "lucide-react";
-import { SiSpotify, SiApplemusic, SiBandcamp, SiX } from "react-icons/si";
-import logoSnowman from "@assets/logo_snowman_transp_GRANDE_White_1760995391367.png";
+import { Link } from "wouter";
+import { SiApplemusic, SiBandcamp, SiFacebook, SiInstagram, SiSpotify, SiX, SiYoutube } from "react-icons/si";
+import { consentText, openConsentSettings } from "@/lib/consent";
+import { legalTitles } from "@/lib/legal-titles";
+import { normalizeLanguage, routes } from "@/lib/routes";
+import { uiText } from "@/lib/ui-text";
+import logoSnowman from "@assets/logo-snowman-160.webp";
 
-interface FooterProps {
-  language: string;
+const FOLLOW = [
+  { name: "Facebook", href: "https://facebook.com/snowmanprogrock", Icon: SiFacebook, id: "facebook" },
+  { name: "Instagram", href: "https://instagram.com/snowmanprogrock", Icon: SiInstagram, id: "instagram" },
+  { name: "YouTube", href: "https://www.youtube.com/@snowmanprogressiverock4833", Icon: SiYoutube, id: "youtube" },
+  { name: "X", href: "https://x.com/snowman50028425", Icon: SiX, id: "x" },
+];
+const LISTEN = [
+  { name: "Spotify", href: "https://open.spotify.com/intl-pt/artist/7CrlODwdYEezWlZ2unZaY2", Icon: SiSpotify, id: "spotify" },
+  { name: "Apple Music", href: "https://music.apple.com/us/artist/snowman/1457004194", Icon: SiApplemusic, id: "apple-music" },
+  { name: "Bandcamp", href: "https://snowmanprogrock.bandcamp.com", Icon: SiBandcamp, id: "bandcamp" },
+];
+
+function Icons({ title, items }: { title: string; items: typeof FOLLOW }) {
+  return (
+    <div>
+      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-200">{title}</h2>
+      <ul className="flex flex-wrap gap-2">
+        {items.map(({ name, href, Icon, id }) => (
+          <li key={id}>
+            <a href={href} target="_blank" rel="noopener noreferrer" aria-label={name} data-testid={`link-${id}`}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-gray-300 transition-colors hover:border-primary hover:text-white">
+              <Icon className="h-5 w-5" aria-hidden />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
-export default function Footer({ language }: FooterProps) {
-  const t = {
-    followUs: { pt: "Siga-nos", en: "Follow Us", fr: "Suivez-nous", es: "Síguenos", de: "Folgen Sie uns" },
-    listenOn: { pt: "Ouça em", en: "Listen On", fr: "Écoutez sur", es: "Escuchar en", de: "Hören Sie auf" },
-    allRights: { pt: "Todos os direitos reservados", en: "All rights reserved", fr: "Tous droits réservés", es: "Todos los derechos reservados", de: "Alle Rechte vorbehalten" },
-    tagline: { pt: "Rock Progressivo de Portugal", en: "Progressive Rock from Portugal", fr: "Rock Progressif du Portugal", es: "Rock Progresivo de Portugal", de: "Progressive Rock aus Portugal" },
-  };
-
-  const translate = (key: keyof typeof t) => t[key][language as keyof typeof t[keyof typeof t]] || t[key].pt;
-
+export default function Footer({ language }: { language: string }) {
+  const lang = normalizeLanguage(language);
+  const t = uiText[lang].footer;
   return (
-    <footer className="bg-black border-t border-gray-800 py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Brand */}
+    <footer className="border-t border-white/10 bg-black py-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
           <div>
-            <img 
-              src={logoSnowman} 
-              alt="Snowman" 
-              className="h-16 md:h-20 w-auto mb-4"
-            />
-            <p className="text-gray-400 text-sm">{translate("tagline")}</p>
+            <img src={logoSnowman} alt="Snowman" className="mb-4 h-16 w-auto md:h-20" width={160} height={80} loading="lazy" />
+            <p className="text-sm text-gray-300">{t.tagline}</p>
           </div>
-
-          {/* Social Media */}
-          <div>
-            <h4 className="text-sm font-semibold tracking-wide uppercase text-gray-300 mb-4">
-              {translate("followUs")}
-            </h4>
-            <div className="flex gap-4">
-              <a
-                href="https://facebook.com/snowmanprogrock"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-facebook"
-              >
-                <Facebook className="h-5 w-5" />
-              </a>
-              <a
-                href="https://instagram.com/snowmanprogrock"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-instagram"
-              >
-                <Instagram className="h-5 w-5" />
-              </a>
-              <a
-                href="https://www.youtube.com/@snowmanprogressiverock4833"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-youtube"
-              >
-                <Youtube className="h-5 w-5" />
-              </a>
-              <a
-                href="https://x.com/snowman50028425"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-twitter"
-              >
-                <SiX className="h-5 w-5" />
-              </a>
-            </div>
-          </div>
-
-          {/* Streaming Platforms */}
-          <div>
-            <h4 className="text-sm font-semibold tracking-wide uppercase text-gray-300 mb-4">
-              {translate("listenOn")}
-            </h4>
-            <div className="flex gap-4">
-              <a
-                href="https://open.spotify.com/intl-pt/artist/7CrlODwdYEezWlZ2unZaY2"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-spotify"
-              >
-                <SiSpotify className="h-5 w-5" />
-              </a>
-              <a
-                href="https://music.apple.com/us/artist/snowman/1457004194"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-apple-music"
-              >
-                <SiApplemusic className="h-5 w-5" />
-              </a>
-              <a
-                href="https://snowmanprogrock.bandcamp.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-gray-400 hover:text-primary transition-colors"
-                data-testid="link-bandcamp"
-              >
-                <SiBandcamp className="h-5 w-5" />
-              </a>
-            </div>
-          </div>
+          <Icons title={t.follow} items={FOLLOW} />
+          <Icons title={t.listen} items={LISTEN} />
         </div>
-
-        <div className="mt-12 pt-8 border-t border-gray-800 text-center">
-          <p className="text-gray-500 text-sm">
-            © {new Date().getFullYear()} Snowman. {translate("allRights")}.
-          </p>
+        <div className="mt-12 border-t border-white/10 pt-8 text-center">
+          <p className="text-sm text-gray-400">© {new Date().getFullYear()} Snowman. {t.rights}.</p>
+          <nav aria-label={t.legal} className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-gray-300">
+            <Link href={routes.privacy(lang)} className="py-2 hover:text-white" data-testid="link-privacy">{consentText[lang].privacy}</Link>
+            <Link href={routes.terms(lang)} className="py-2 hover:text-white" data-testid="link-terms">{legalTitles[lang].terms}</Link>
+            <button type="button" onClick={openConsentSettings} className="py-2 hover:text-white" data-testid="button-cookie-settings">{consentText[lang].settings}</button>
+          </nav>
         </div>
       </div>
     </footer>

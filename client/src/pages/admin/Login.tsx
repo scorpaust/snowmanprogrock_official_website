@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
-import { apiRequest } from "@/lib/queryClient";
+import { ApiError, apiRequest } from "@/lib/queryClient";
 import { Lock } from "lucide-react";
 
 const loginSchema = z.object({
@@ -38,8 +38,8 @@ export default function Login() {
     },
     onSuccess: () => {
       toast({
-        title: "Login successful",
-        description: "Redirecting to dashboard...",
+        title: "Sessão iniciada",
+        description: "A abrir o painel...",
       });
       setTimeout(() => {
         window.location.href = "/admin";
@@ -47,8 +47,11 @@ export default function Login() {
     },
     onError: (error: Error) => {
       toast({
-        title: "Login failed",
-        description: error.message,
+        title: "Não foi possível entrar",
+        description:
+          error instanceof ApiError && error.status === 429 ? "Demasiadas tentativas. Espera 15 minutos."
+          : error instanceof ApiError && error.status === 401 ? "Utilizador ou palavra-passe errados."
+          : "Tenta de novo daqui a pouco.",
         variant: "destructive",
       });
     },

@@ -1,3 +1,5 @@
+import { imageUrl } from "@/components/ContentImage";
+import { createVideoThumbnail } from "@/lib/video-thumbnail";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -57,8 +59,7 @@ import { Image as ImageIcon, Plus, Pencil, Trash2, Video, Upload } from "lucide-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Gallery } from "@shared/schema";
 import { insertGallerySchema } from "@shared/schema";
-import { ObjectUploader } from "@/components/ObjectUploader";
-import type { UploadResult } from "@uppy/core";
+import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 
 type GalleryForm = z.infer<typeof insertGallerySchema>;
 
@@ -220,19 +221,8 @@ export default function GalleryManagement() {
     }
   };
 
-  const handleGetUploadURL = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload", {});
-    if (!response.ok) {
-      throw new Error("Failed to get upload URL");
-    }
-    const data = await response.json();
-    return {
-      method: "PUT" as const,
-      url: data.uploadURL,
-    };
-  };
 
-  const handleMainUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+  const handleMainUploadComplete = async (result: UploadResult) => {
     if (result.successful && result.successful.length > 0) {
       const uploadURL = result.successful[0].uploadURL;
       if (uploadURL) {
@@ -247,6 +237,7 @@ export default function GalleryManagement() {
             title: "Upload concluído",
             description: "Ficheiro carregado com sucesso.",
           });
+          if (form.getValues("type") === "video" && !form.getValues("thumbnail")) await makeThumbnail(data.objectPath);
         } catch (error) {
           console.error("Error normalizing path:", error);
           toast({
@@ -259,7 +250,20 @@ export default function GalleryManagement() {
     }
   };
 
-  const handleThumbnailUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+  const [makingThumbnail, setMakingThumbnail] = useState(false);
+  const makeThumbnail = async (videoPath: string) => {
+    setMakingThumbnail(true);
+    try {
+      form.setValue("thumbnail", await createVideoThumbnail(videoPath));
+      toast({ title: "Miniatura criada a partir do vídeo" });
+    } catch {
+      toast({ title: "Não foi possível criar a miniatura", description: "Podes carregar uma imagem à mão.", variant: "destructive" });
+    } finally {
+      setMakingThumbnail(false);
+    }
+  };
+
+  const handleThumbnailUploadComplete = async (result: UploadResult) => {
     if (result.successful && result.successful.length > 0) {
       const uploadURL = result.successful[0].uploadURL;
       if (uploadURL) {
@@ -343,14 +347,14 @@ export default function GalleryManagement() {
                         <div className="w-16 h-16 rounded-md overflow-hidden bg-muted flex items-center justify-center">
                           {item.type === "photo" ? (
                             <img
-                              src={item.url.startsWith("/objects/") ? `${item.url}?w=400` : item.url}
+                              src={imageUrl(item.url, 400)}
                               alt={item.caption || "Foto"}
                               loading="lazy"
                               className="w-full h-full object-cover"
                             />
                           ) : item.thumbnail ? (
                             <img
-                              src={item.thumbnail.startsWith("/objects/") ? `${item.thumbnail}?w=400` : item.thumbnail}
+                              src={imageUrl(item.thumbnail, 400)}
                               alt={item.caption || "Vídeo"}
                               loading="lazy"
                               className="w-full h-full object-cover"
@@ -457,9 +461,9 @@ export default function GalleryManagement() {
                           />
                         </FormControl>
                         <ObjectUploader
+                          kind="media"
                           maxNumberOfFiles={1}
-                          maxFileSize={524288000}
-                          onGetUploadParameters={handleGetUploadURL}
+                          maxFileSize={209715200}
                           onComplete={handleMainUploadComplete}
                           variant="outline"
                         >
@@ -492,18 +496,22 @@ export default function GalleryManagement() {
                             />
                           </FormControl>
                           <ObjectUploader
+                            kind="media"
                             maxNumberOfFiles={1}
                             maxFileSize={10485760}
-                            onGetUploadParameters={handleGetUploadURL}
                             onComplete={handleThumbnailUploadComplete}
                             variant="outline"
                           >
                             <Upload className="h-4 w-4 mr-2" />
                             Carregar
                           </ObjectUploader>
+                          <Button type="button" variant="outline" disabled={!form.watch("url") || makingThumbnail}
+                            onClick={() => makeThumbnail(form.getValues("url"))} data-testid="button-make-thumbnail">
+                            {makingThumbnail ? "A criar..." : "Gerar a partir do vídeo"}
+                          </Button>
                         </div>
                         <FormDescription>
-                          Cole um URL ou faça upload da imagem de pré-visualização
+                          A miniatura é criada sozinha ao enviar o vídeo. Podes gerá-la de novo ou carregar outra imagem
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

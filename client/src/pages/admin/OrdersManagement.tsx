@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import AdminLayout from "@/components/AdminLayout";
+import { ShippingRates } from "@/components/ShippingRates";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,8 @@ type Order = {
   billingAddress: string | null;
   totalAmount: number;
   status: string;
+  needsReview: number;
+  shippingAmount: number;
   paymentMethod: string | null;
   paymentIntentId: string | null;
   notes: string | null;
@@ -68,6 +71,14 @@ const statusConfig: Record<string, { label: string; variant: "default" | "second
   shipped: { label: "Enviado", variant: "default", icon: Truck },
   completed: { label: "Concluído", variant: "outline", icon: CheckCircle },
   cancelled: { label: "Cancelado", variant: "destructive", icon: XCircle },
+};
+
+// Só o Stripe marca como paga. Igual às regras do servidor.
+const nextStatuses: Record<string, string[]> = {
+  pending: ["cancelled"],
+  paid: ["processing", "shipped", "completed", "cancelled"],
+  processing: ["shipped", "completed", "cancelled"],
+  shipped: ["completed"],
 };
 
 const paymentMethodLabels: Record<string, string> = {
@@ -121,7 +132,8 @@ export default function OrdersManagement() {
       const res = await apiRequest("PATCH", `/api/admin/orders/${id}/status`, { status });
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (order) => {
+      setSelectedOrder(order);
       queryClient.invalidateQueries({ queryKey: ["/api/admin/orders"] });
       toast({ title: "Estado atualizado com sucesso" });
     },
@@ -294,6 +306,7 @@ export default function OrdersManagement() {
             )}
           </TabsContent>
         </Tabs>
+        <ShippingRates />
       </div>
 
       <Dialog open={!!selectedOrder} onOpenChange={(open) => { if (!open) setSelectedOrder(null); }}>
@@ -310,6 +323,14 @@ export default function OrdersManagement() {
 
           {selectedOrder && (
             <div className="space-y-6">
+              {selectedOrder.needsReview === 1 && (
+                <p role="alert" className="rounded-md border border-amber-400 p-3 text-sm text-amber-300" data-testid="text-needs-review">
+                  A rever: o pagamento não bate certo ou chegou tarde. Confirma no Stripe antes de enviar.
+                </p>
+              )}
+              {["paid", "processing"].includes(selectedOrder.status) && (
+                <p className="text-sm text-muted-foreground">Cancelar aqui não devolve o dinheiro nem o stock. Faz o reembolso no Stripe.</p>
+              )}
               <div className="flex items-center gap-4 flex-wrap">
                 <div className="flex-1 min-w-[200px]">
                   <label className="text-sm font-medium text-muted-foreground mb-1 block">Alterar Estado</label>
@@ -317,7 +338,6 @@ export default function OrdersManagement() {
                     value={selectedOrder.status}
                     onValueChange={(status) => {
                       updateStatusMutation.mutate({ id: selectedOrder.id, status });
-                      setSelectedOrder({ ...selectedOrder, status });
                     }}
                     data-testid="select-order-status"
                   >
@@ -325,12 +345,9 @@ export default function OrdersManagement() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="pending">Pendente</SelectItem>
-                      <SelectItem value="paid">Pago</SelectItem>
-                      <SelectItem value="processing">Em Processamento</SelectItem>
-                      <SelectItem value="shipped">Enviado</SelectItem>
-                      <SelectItem value="completed">Concluído</SelectItem>
-                      <SelectItem value="cancelled">Cancelado</SelectItem>
+                      {[selectedOrder.status, ...(nextStatuses[selectedOrder.status] ?? [])].map((s) => (
+                        <SelectItem key={s} value={s}>{statusConfig[s]?.label ?? s}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

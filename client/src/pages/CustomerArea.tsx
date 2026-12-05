@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { ContentImage, imageUrl } from "@/components/ContentImage";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
+import { downloadPurchase } from "@/lib/download";
+import { formatEuros } from "@/lib/format";
 import { User, Settings, ShoppingBag, Star, LogOut, Download, CreditCard, Music, Upload } from "lucide-react";
 import type { Order, OrderItem, Product } from "@shared/schema";
-import { ObjectUploader } from "@/components/ObjectUploader";
+import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 import { AlertCircle } from "lucide-react";
 import { normalizeLanguage, routes } from "@/lib/routes";
 
@@ -143,6 +146,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
     noOrders: { pt: "Ainda não tens encomendas", en: "You have no orders yet", fr: "Vous n'avez pas encore de commandes", es: "Aún no tienes pedidos", de: "Sie haben noch keine Bestellungen" },
     noDownloads: { pt: "Ainda não tens downloads disponíveis", en: "You have no downloads available yet", fr: "Vous n'avez pas encore de téléchargements", es: "Aún no tienes descargas disponibles", de: "Sie haben noch keine Downloads" },
     downloadsRemaining: { pt: "downloads restantes", en: "downloads remaining", fr: "téléchargements restants", es: "descargas restantes", de: "Downloads verbleibend" },
+    downloadFailed: { pt: "O download falhou. Tenta de novo: não gasta outro download durante 2 horas.", en: "The download failed. Try again: it will not use another download for 2 hours.", fr: "Le téléchargement a échoué. Réessayez : cela ne compte pas pendant 2 heures.", es: "La descarga ha fallado. Inténtalo de nuevo: no gasta otra descarga durante 2 horas.", de: "Der Download ist fehlgeschlagen. Versuchen Sie es erneut: 2 Stunden lang zählt das nicht." },
     downloadLimitReached: { pt: "Limite de downloads atingido", en: "Download limit reached", fr: "Limite de téléchargements atteint", es: "Límite de descargas alcanzado", de: "Download-Limit erreicht" },
     generating: { pt: "A gerar link...", en: "Generating link...", fr: "Génération du lien...", es: "Generando enlace...", de: "Link wird generiert..." },
     downloadNow: { pt: "Descarregar", en: "Download", fr: "Télécharger", es: "Descargar", de: "Herunterladen" },
@@ -203,24 +207,19 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
   };
 
   const [downloadingItem, setDownloadingItem] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState(0);
 
   const handleDownload = async (orderItemId: string) => {
+    setDownloadingItem(orderItemId);
+    setDownloadProgress(0);
     try {
-      setDownloadingItem(orderItemId);
-      const response = await apiRequest("POST", `/api/customer/downloads/${orderItemId}/generate-token`, {});
-      const data = await response.json();
-
-      if (data.token) {
-        window.open(`/api/downloads/${data.token}`, '_blank');
-        queryClient.invalidateQueries({ queryKey: ['/api/customer/digital-purchases'] });
-      }
-    } catch (error: any) {
-      toast({
-        title: translate(t.downloadLimitReached),
-        variant: "destructive",
-      });
+      await downloadPurchase(orderItemId, setDownloadProgress);
+    } catch (error) {
+      const limit = error instanceof ApiError && error.status === 403;
+      toast({ title: translate(limit ? t.downloadLimitReached : t.downloadFailed), variant: "destructive" });
     } finally {
       setDownloadingItem(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/customer/digital-purchases"] });
     }
   };
 
@@ -278,7 +277,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-4">
             <Avatar className="h-16 w-16 border-2 border-primary">
-              <AvatarImage src={profile.avatar || undefined} />
+              <AvatarImage src={profile.avatar ? imageUrl(profile.avatar, 400) : undefined} />
               <AvatarFallback>
                 <User className="h-8 w-8" />
               </AvatarFallback>
@@ -343,23 +342,16 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
                       <Label>{translate(t.avatar)}</Label>
                       <div className="flex items-center gap-4">
                         <Avatar className="h-16 w-16 border-2 border-primary/30">
-                          <AvatarImage src={formData.avatar || undefined} />
+                          <AvatarImage src={formData.avatar ? imageUrl(formData.avatar, 400) : undefined} />
                           <AvatarFallback>
                             <User className="h-8 w-8" />
                           </AvatarFallback>
                         </Avatar>
                         <ObjectUploader
+                          kind="avatar"
                           maxNumberOfFiles={1}
                           maxFileSize={5242880}
                           accept={["image/jpeg", "image/png", "image/webp", "image/gif"]}
-                          onGetUploadParameters={async () => {
-                            const response = await apiRequest("POST", "/api/customer/upload", {});
-                            if (!response.ok) {
-                              throw new Error("Failed to get upload URL");
-                            }
-                            const data = await response.json();
-                            return { method: "PUT" as const, url: data.uploadURL };
-                          }}
                           onComplete={async (result) => {
                             if (result.successful && result.successful.length > 0) {
                               const uploadedFile = result.successful[0];
@@ -527,7 +519,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
                               <Badge variant={order.status === 'completed' || order.status === 'paid' ? 'default' : 'secondary'}>
                                 {getStatusTranslation(order.status)}
                               </Badge>
-                              <p className="font-bold mt-2">{(order.totalAmount / 100).toFixed(2)}€</p>
+                              <p className="font-bold mt-2">{formatEuros(order.totalAmount, lang)}</p>
                             </div>
                           </div>
                         </CardContent>
@@ -571,8 +563,9 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
                             <div className="flex items-center justify-between flex-wrap gap-4">
                               <div className="flex items-center gap-4">
                                 {purchase.productImage && (
-                                  <img
+                                  <ContentImage
                                     src={purchase.productImage}
+                                    sizes="96px"
                                     alt={purchase.productName}
                                     className="h-16 w-16 rounded object-cover"
                                   />
@@ -608,7 +601,7 @@ export default function CustomerArea({ language }: CustomerAreaProps) {
                                     data-testid={`button-download-${purchase.orderItemId}`}
                                   >
                                     <Download className="h-4 w-4 mr-2" />
-                                    {isDownloading ? translate(t.generating) : translate(t.downloadNow)}
+                                    {isDownloading ? `${translate(t.generating)} ${Math.round(downloadProgress * 100)}%` : translate(t.downloadNow)}
                                   </Button>
                                 )}
                               </div>

@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorPage } from "@/components/PageState";
+import { ContentImage } from "@/components/ContentImage";
 import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +26,7 @@ export default function NewsPage({ language }: NewsProps) {
   const lang = normalizeLanguage(language);
   const seo = seoByLang[language] || seoByLang.pt;
   useSEO({ title: seo.title, description: seo.description, url: routes.news(lang), lang: language });
-  const { data: news, isLoading } = useQuery<News[]>({ queryKey: ["/api/news"] });
+  const { data: news, isLoading, isError, refetch } = useQuery<News[]>({ queryKey: ["/api/news"] });
 
   const t = {
     title: { pt: "NOTÍCIAS", en: "NEWS", fr: "ACTUALITÉS", es: "NOTICIAS", de: "NACHRICHTEN" },
@@ -53,6 +55,8 @@ export default function NewsPage({ language }: NewsProps) {
     new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
   );
 
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
+
   if (isLoading) {
     return (
       <div className="min-h-screen pt-24 pb-16 flex items-center justify-center">
@@ -64,7 +68,7 @@ export default function NewsPage({ language }: NewsProps) {
   return (
     <div className="min-h-screen pt-24 pb-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="text-6xl md:text-7xl font-bold tracking-tight uppercase mb-16" data-testid="text-news-title">
+        <h1 className="page-title mb-12" data-testid="text-news-title">
           {translate(t.title)}
         </h1>
 
@@ -74,8 +78,9 @@ export default function NewsPage({ language }: NewsProps) {
               <Card key={item.id} className="overflow-hidden hover-elevate flex flex-col" data-testid={`card-news-${item.id}`}>
                 <div className="aspect-video bg-muted/50 overflow-hidden">
                   {item.images[0] ? (
-                    <img
+                    <ContentImage
                       src={item.images[0]}
+                      sizes="(min-width: 1024px) 33vw, 100vw"
                       alt={({en: item.titleEn, fr: item.titleFr, es: item.titleEs, de: item.titleDe}[language]) || item.title}
                       className="w-full h-full object-cover"
                       data-testid={`img-news-${item.id}`}

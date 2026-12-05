@@ -1,5 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import bcrypt from "bcrypt";
+import bcrypt from "bcryptjs";
+import { limitLogin } from "./security";
+import type { User } from "@shared/schema";
 import { storage } from "./storage";
 
 declare module 'express-session' {
@@ -7,41 +9,21 @@ declare module 'express-session' {
     userId?: string;
     username?: string;
     role?: string;
-  }
-}
-
-async function ensureAdminExists() {
-  try {
-    const allUsers = await storage.getAllUsers();
-    if (allUsers.length === 0) {
-      const hashedPassword = await bcrypt.hash("snowman2024", 10);
-      await storage.createUser({
-        username: "admin",
-        email: "snowmanprogrock@gmail.com",
-        password: hashedPassword,
-        role: "admin",
-        isActive: 1,
-      });
-      console.log("Admin user auto-created on first login attempt");
-    }
-  } catch (err) {
-    console.error("Error ensuring admin exists:", err);
+    customerUserId?: string;
   }
 }
 
 export function registerAuthRoutes(app: Express) {
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", limitLogin, async (req, res) => {
     try {
       const { username, password } = req.body;
 
-      if (!username || !password) {
+      if (typeof username !== "string" || typeof password !== "string" || !username || !password) {
         return res.status(400).json({ error: "Username and password required" });
       }
 
-      await ensureAdminExists();
-
       const user = await storage.getUserByUsername(username);
-      if (!user) {
+      if (!user || user.isActive !== 1) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
@@ -49,6 +31,8 @@ export function registerAuthRoutes(app: Express) {
       if (!validPassword) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
+
+      await res.locals.loginSucceeded();
 
       // Regenerate session to prevent fixation attacks
       req.session.regenerate((err) => {
@@ -78,77 +62,44 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
-  app.post("/api/auth/logout", (req, res) => {
-    req.session.destroy((err) => {
-      if (err) {
-        return res.status(500).json({ error: "Logout failed" });
-      }
-      res.json({ message: "Logged out successfully" });
-    });
-  });
+  app.post("/api/auth/logout", endSession);
 
-  app.get("/api/auth/me", (req, res) => {
-    if (!req.session.userId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-
-    res.json({
-      id: req.session.userId,
-      username: req.session.username,
-      role: req.session.role,
-    });
-  });
-
-  app.post("/api/auth/setup", async (req, res) => {
-    try {
-      // Check if there are any existing admin users
-      const allUsers = await storage.getAllUsers();
-      const hasAdmin = allUsers.some(u => u.role === 'admin');
-      
-      if (hasAdmin) {
-        return res.status(403).json({ error: "Admin user already exists. Setup is disabled." });
-      }
-
-      if (!req.body.username || !req.body.password || !req.body.email) {
-        return res.status(400).json({ error: "Username, email, and password required" });
-      }
-
-      const hashedPassword = await bcrypt.hash(req.body.password, 10);
-      const adminUser = await storage.createUser({
-        username: req.body.username,
-        email: req.body.email,
-        password: hashedPassword,
-        role: 'admin',
-        isActive: 1,
-      });
-
-      res.status(201).json({
-        message: "Admin user created successfully",
-        username: adminUser.username,
-        email: adminUser.email,
-      });
-    } catch (error) {
-      console.error("Setup error:", error);
-      res.status(500).json({ error: "Failed to create admin user. User may already exist." });
-    }
+  app.get("/api/auth/me", requireAuth, (_req, res) => {
+    const { id, username, role } = res.locals.user as User;
+    res.json({ id, username, role });
   });
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
-    return res.status(401).json({ error: "Authentication required" });
+// Apaga a sessão no servidor: o cookie antigo deixa de servir.
+export function endSession(req: Request, res: Response) {
+  req.session.destroy((err) => {
+    if (err) return res.status(500).json({ error: "Logout failed" });
+    res.clearCookie("connect.sid");
+    res.json({ success: true });
+  });
+}
+
+// A conta é lida na base em cada pedido: desativar tem efeito imediato.
+export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const user = req.session.userId ? await storage.getUser(req.session.userId) : undefined;
+    if (!user || user.isActive !== 1) return res.status(401).json({ error: "Authentication required" });
+    res.locals.user = user;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function isActiveAdmin(req: Request): Promise<boolean> {
+  const user = req.session.userId ? await storage.getUser(req.session.userId) : undefined;
+  return user?.isActive === 1 && user.role === "admin";
+}
+
+// Usar sempre depois de requireAuth.
+export function requireAdmin(_req: Request, res: Response, next: NextFunction) {
+  if ((res.locals.user as User | undefined)?.role !== "admin") {
+    return res.status(403).json({ error: "Admin access required" });
   }
   next();
-}
-
-export function requireRole(role: string) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.session.userId) {
-      return res.status(401).json({ error: "Authentication required" });
-    }
-    if (req.session.role !== role && req.session.role !== 'admin') {
-      return res.status(403).json({ error: "Insufficient permissions" });
-    }
-    next();
-  };
 }

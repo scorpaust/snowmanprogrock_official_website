@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { formatEuros } from "@/lib/format";
+import { ErrorPage } from "@/components/PageState";
+import { ContentImage } from "@/components/ContentImage";
 import { useQuery } from "@tanstack/react-query";
 import { useCart } from "@/hooks/use-cart";
 import { useToast } from "@/hooks/use-toast";
@@ -39,6 +42,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
       allProducts: "Todos os Produtos",
       addToCart: "Adicionar ao Carrinho",
       outOfStock: "Esgotado",
+      unavailable: "Indisponível",
       digital: "Digital",
       physical: "Físico",
       inStock: "Em stock",
@@ -56,6 +60,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
       allProducts: "All Products",
       addToCart: "Add to Cart",
       outOfStock: "Out of Stock",
+      unavailable: "Unavailable",
       digital: "Digital",
       physical: "Physical",
       inStock: "In stock",
@@ -73,6 +78,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
       allProducts: "Todos los Productos",
       addToCart: "Añadir al Carrito",
       outOfStock: "Agotado",
+      unavailable: "No disponible",
       digital: "Digital",
       physical: "Físico",
       inStock: "En stock",
@@ -90,6 +96,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
       allProducts: "Tous les Produits",
       addToCart: "Ajouter au Panier",
       outOfStock: "Épuisé",
+      unavailable: "Indisponible",
       digital: "Numérique",
       physical: "Physique",
       inStock: "En stock",
@@ -107,6 +114,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
       allProducts: "Alle Produkte",
       addToCart: "In den Warenkorb",
       outOfStock: "Ausverkauft",
+      unavailable: "Nicht verfügbar",
       digital: "Digital",
       physical: "Physisch",
       inStock: "Auf Lager",
@@ -126,7 +134,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
     queryKey: ["/api/categories"],
   });
 
-  const { data: allProducts, isLoading: productsLoading } = useQuery<Product[]>({
+  const { data: allProducts, isLoading: productsLoading, isError, refetch } = useQuery<Product[]>({
     queryKey: ["/api/products"],
   });
 
@@ -172,9 +180,11 @@ export default function Store({ language = 'pt' }: StoreProps) {
     return map[language] || category.name;
   };
 
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
+
   if (categoriesLoading || productsLoading) {
     return (
-      <div className="min-h-screen bg-background py-16">
+      <div className="min-h-screen bg-background pb-16 pt-28">
         <div className="container mx-auto px-4">
           <div className="flex justify-center items-center min-h-[50vh]">
             <div className="text-muted-foreground">{t.loading}</div>
@@ -188,7 +198,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
     <div className="min-h-screen bg-background pt-24 pb-12">
       <div className="container mx-auto px-4">
         <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-purple-600 to-purple-400 bg-clip-text text-transparent" data-testid="text-store-title">
+          <h1 className="page-title mb-4" data-testid="text-store-title">
             {t.title}
           </h1>
           <p className="text-xl text-muted-foreground" data-testid="text-store-subtitle">
@@ -219,7 +229,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
           {filteredProducts?.map(product => {
-            const isOutOfStock = product.type === 'physical' && (product.stock ?? 0) === 0;
+            const isOutOfStock = (product as Product & { available?: boolean }).available === false;
             const isLowStock = product.type === 'physical' && (product.stock ?? 0) > 0 && (product.stock ?? 0) < 10;
 
             return (
@@ -227,8 +237,9 @@ export default function Store({ language = 'pt' }: StoreProps) {
                 <Link href={routes.product(lang, product.id)} data-testid={`link-product-${product.id}`}>
                   <CardHeader className="p-0 cursor-pointer">
                     <div className="relative w-full h-64 overflow-hidden rounded-t-md bg-black">
-                      <img
-                        src={product.images?.[0] || 'https://images.unsplash.com/photo-1619983081563-430f63602796?w=800&q=80'}
+                      <ContentImage
+                        src={product.images?.[0]}
+                        sizes="(min-width: 1024px) 33vw, 100vw"
                         alt={getProductName(product)}
                         className="w-full h-full object-contain hover:scale-105 transition-transform duration-300"
                         data-testid={`img-product-${product.id}`}
@@ -269,7 +280,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
                 <Separator />
                 <CardFooter className="flex flex-col items-start gap-3 pt-6">
                   <div className="text-2xl font-bold" data-testid={`text-product-price-${product.id}`}>
-                    €{(product.price / 100).toFixed(2)}
+                    {formatEuros(product.price, normalizeLanguage(language))}
                   </div>
                   <Button
                     onClick={() => handleAddToCart(product)}
@@ -278,7 +289,7 @@ export default function Store({ language = 'pt' }: StoreProps) {
                     data-testid={`button-add-to-cart-${product.id}`}
                   >
                     {isOutOfStock ? (
-                      t.outOfStock
+                      product.type === 'digital' ? t.unavailable : t.outOfStock
                     ) : (
                       <>
                         <ShoppingCart className="mr-2 h-4 w-4" />

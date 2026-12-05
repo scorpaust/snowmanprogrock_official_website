@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const menuItems = [
+const menuItems: { title: string; url: string; icon: typeof LayoutDashboard; adminOnly?: boolean }[] = [
   {
     title: "Dashboard",
     url: "/admin",
@@ -57,11 +57,13 @@ const menuItems = [
   {
     title: "Produtos",
     url: "/admin/produtos",
+    adminOnly: true,
     icon: ShoppingCart,
   },
   {
     title: "Encomendas",
     url: "/admin/encomendas",
+    adminOnly: true,
     icon: ClipboardList,
   },
   {
@@ -82,11 +84,13 @@ const menuItems = [
   {
     title: "Comentários",
     url: "/admin/comentarios",
+    adminOnly: true,
     icon: MessageSquare,
   },
   {
     title: "Utilizadores",
     url: "/admin/utilizadores",
+    adminOnly: true,
     icon: Users,
   },
   {
@@ -113,7 +117,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-muted-foreground">Loading...</div>
+        <div className="text-muted-foreground">A carregar...</div>
       </div>
     );
   }
@@ -121,6 +125,9 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   if (!user) {
     return null;
   }
+
+  const canOpen = (item?: { adminOnly?: boolean }) => !item?.adminOnly || user.role === "admin";
+  const allowed = canOpen(menuItems.find((item) => item.url === location));
 
   const style = {
     "--sidebar-width": "16rem",
@@ -147,7 +154,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               <SidebarGroupLabel>Menu</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {menuItems.map((item) => (
+                  {menuItems.filter((item) => canOpen(item)).map((item) => (
                     <SidebarMenuItem key={item.title}>
                       <SidebarMenuButton
                         asChild
@@ -194,7 +201,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             </div>
           </header>
           <main className="flex-1 overflow-auto p-6">
-            {children}
+            {allowed ? children : (
+              <p className="text-muted-foreground" data-testid="text-admin-only">
+                Só os administradores podem abrir esta página.
+              </p>
+            )}
           </main>
         </div>
       </div>

@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Plus, Pencil, Trash2, Package, Image as ImageIcon, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { ObjectUploader } from "@/components/ObjectUploader";
+import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 
 const productFormSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
@@ -63,6 +63,7 @@ type Product = {
   downloadUrl: string | null;
   digitalFileUrl: string | null;
   isActive: number;
+  available?: boolean;
   featured: number;
   createdAt: string;
   updatedAt: string;
@@ -237,23 +238,7 @@ export default function ProductsManagement() {
     form.setValue("images", currentImages.filter((_, i) => i !== index));
   };
 
-  const handleGetUploadURL = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload", {});
-    if (!response.ok) {
-      throw new Error("Failed to get upload URL");
-    }
-    const data = await response.json();
-    return { method: "PUT" as const, url: data.uploadURL };
-  };
 
-  const handleGetDigitalUploadURL = async () => {
-    const response = await apiRequest("POST", "/api/objects/upload-digital", {});
-    if (!response.ok) {
-      throw new Error("Failed to get digital upload URL");
-    }
-    const data = await response.json();
-    return { method: "PUT" as const, url: data.url };
-  };
 
   const handleDigitalFileUploadComplete = async (result: any) => {
     if (result.successful && result.successful.length > 0) {
@@ -537,7 +522,7 @@ export default function ProductsManagement() {
                         </div>
                       ) : (
                         <ObjectUploader
-                          onGetUploadParameters={handleGetDigitalUploadURL}
+                          kind="digital"
                           onComplete={handleDigitalFileUploadComplete}
                           maxNumberOfFiles={1}
                           accept={[".zip", ".mp3", ".flac", ".wav", ".aac", ".ogg", ".m4a", "audio/*", "application/zip", "application/x-zip-compressed"]}
@@ -547,20 +532,6 @@ export default function ProductsManagement() {
                           Carregar Ficheiro Digital
                         </ObjectUploader>
                       )}
-                      <FormField
-                        control={form.control}
-                        name="downloadUrl"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>URL de Download Externo (alternativa)</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="https://..." data-testid="input-download-url" />
-                            </FormControl>
-                            <p className="text-xs text-muted-foreground">Opcional: URL externo se não carregar ficheiro acima</p>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                     </div>
                   )}
 
@@ -577,7 +548,7 @@ export default function ProductsManagement() {
                         <Plus className="h-4 w-4" />
                       </Button>
                       <ObjectUploader
-                        onGetUploadParameters={handleGetUploadURL}
+                        kind="image"
                         onComplete={handleImageUploadComplete}
                         maxNumberOfFiles={5}
                         accept={["image/jpeg", "image/png", "image/webp", "image/gif"]}
@@ -682,6 +653,11 @@ export default function ProductsManagement() {
                         )}
                       </div>
                     </div>
+                    {product.isActive === 1 && product.available === false && (
+                      <p role="alert" className="mt-2 text-sm text-amber-300" data-testid={`text-not-sellable-${product.id}`}>
+                        {product.type === "digital" ? "Não se vende: falta carregar o ficheiro digital." : "Não se vende: sem stock."}
+                      </p>
+                    )}
                     <p className="text-sm text-muted-foreground mt-1">
                       {getCategoryName(product.categoryId)}
                     </p>
@@ -920,7 +896,7 @@ export default function ProductsManagement() {
                                   </div>
                                 ) : (
                                   <ObjectUploader
-                                    onGetUploadParameters={handleGetDigitalUploadURL}
+                                    kind="digital"
                                     onComplete={handleDigitalFileUploadComplete}
                                     maxNumberOfFiles={1}
                                     accept={[".zip", ".mp3", ".flac", ".wav", ".aac", ".ogg", ".m4a", "audio/*", "application/zip", "application/x-zip-compressed"]}
@@ -930,20 +906,6 @@ export default function ProductsManagement() {
                                     Carregar Ficheiro Digital
                                   </ObjectUploader>
                                 )}
-                                <FormField
-                                  control={form.control}
-                                  name="downloadUrl"
-                                  render={({ field }) => (
-                                    <FormItem>
-                                      <FormLabel>URL de Download Externo (alternativa)</FormLabel>
-                                      <FormControl>
-                                        <Input {...field} placeholder="https://..." />
-                                      </FormControl>
-                                      <p className="text-xs text-muted-foreground">Opcional: URL externo se não carregar ficheiro acima</p>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
                               </div>
                             )}
 
@@ -959,7 +921,7 @@ export default function ProductsManagement() {
                                   <Plus className="h-4 w-4" />
                                 </Button>
                                 <ObjectUploader
-                                  onGetUploadParameters={handleGetUploadURL}
+                                  kind="image"
                                   onComplete={handleImageUploadComplete}
                                   maxNumberOfFiles={5}
                                   accept={["image/jpeg", "image/png", "image/webp", "image/gif"]}

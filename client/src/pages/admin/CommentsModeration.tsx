@@ -25,7 +25,7 @@ export default function CommentsModeration() {
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved'>('pending');
 
   const { data: comments = [], isLoading } = useQuery<Comment[]>({
-    queryKey: ['/api/comments'],
+    queryKey: ['/api/admin/comments'],
   });
 
   const approveMutation = useMutation({
@@ -34,7 +34,7 @@ export default function CommentsModeration() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/comments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/comments'] });
       toast({ title: "Comentário aprovado com sucesso" });
     },
     onError: () => {
@@ -48,7 +48,7 @@ export default function CommentsModeration() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/comments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/comments'] });
       toast({ title: "Comentário rejeitado" });
     },
     onError: () => {
@@ -61,7 +61,7 @@ export default function CommentsModeration() {
       await apiRequest("DELETE", `/api/comments/${id}`, undefined);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/comments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/comments'] });
       toast({ title: "Comentário eliminado com sucesso" });
     },
     onError: () => {

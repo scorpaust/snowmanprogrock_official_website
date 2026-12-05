@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorPage } from "@/components/PageState";
 import { Calendar, MapPin, Clock, ExternalLink, Music } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ const seoByLang: Record<string, { title: string; description: string }> = {
 export default function Events({ language }: EventsProps) {
   const seo = seoByLang[language] || seoByLang.pt;
   useSEO({ title: seo.title, description: seo.description, url: routes.events(normalizeLanguage(language)), lang: language });
-  const { data: events, isLoading } = useQuery<Event[]>({ queryKey: ["/api/events"] });
+  const { data: events, isLoading, isError, refetch } = useQuery<Event[]>({ queryKey: ["/api/events"] });
 
   const t = {
     title: { pt: "EVENTOS", en: "EVENTS", fr: "ÉVÉNEMENTS", es: "EVENTOS", de: "VERANSTALTUNGEN" },
@@ -72,6 +73,8 @@ export default function Events({ language }: EventsProps) {
   const pastEvents = events?.filter(e => new Date(e.eventDate) < now)
     .sort((a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()) || [];
 
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
+
   if (isLoading) {
     return (
       <div className="min-h-screen pt-24 pb-16 flex items-center justify-center">
@@ -84,7 +87,7 @@ export default function Events({ language }: EventsProps) {
     <div className="min-h-screen pt-24 pb-16">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-12 md:mb-16">
-          <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight uppercase mb-3" data-testid="text-events-title">
+          <h1 className="page-title mb-3" data-testid="text-events-title">
             {translate(t.title)}
           </h1>
           <p className="text-lg text-muted-foreground">{translate(t.subtitle)}</p>
@@ -173,7 +176,7 @@ export default function Events({ language }: EventsProps) {
             </div>
           ) : (
             <div className="text-center py-16 rounded-md border border-dashed border-border" data-testid="text-no-upcoming-events">
-              <Music className="h-10 w-10 mx-auto mb-4 text-muted-foreground/50" />
+              <Music className="h-10 w-10 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground text-lg">
                 {translate(t.noUpcoming)}
               </p>
@@ -197,21 +200,21 @@ export default function Events({ language }: EventsProps) {
                   <div className="p-4 sm:p-5">
                     <div className="flex items-start gap-4">
                       <div className="text-center min-w-[48px]">
-                        <span className="text-2xl font-bold text-muted-foreground/70 leading-none block">
+                        <span className="text-2xl font-bold text-muted-foreground leading-none block">
                           {new Date(event.eventDate).getDate()}
                         </span>
-                        <span className="text-xs text-muted-foreground/50 uppercase">
+                        <span className="text-xs text-muted-foreground uppercase">
                           {formatMonthShort(event.eventDate)}
                         </span>
-                        <span className="text-xs text-muted-foreground/40 block">
+                        <span className="text-xs text-muted-foreground block">
                           {new Date(event.eventDate).getFullYear()}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-semibold text-muted-foreground/80 mb-1 truncate" data-testid={`text-past-event-title-${event.id}`}>
+                        <h3 className="text-base font-semibold text-muted-foreground mb-1 truncate" data-testid={`text-past-event-title-${event.id}`}>
                           {getEventTitle(event)}
                         </h3>
-                        <p className="text-sm text-muted-foreground/60 flex items-center gap-1.5">
+                        <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                           <MapPin className="h-3 w-3 shrink-0" />
                           <span className="truncate">{event.venue}, {event.city}</span>
                         </p>

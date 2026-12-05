@@ -76,7 +76,8 @@
   --chart-4: 276 50% 35%;
   --chart-5: 0 0% 35%;
 
-  --font-sans: 'Poppins', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Poppins', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, Monaco, 'Courier New', monospace;
   --radius: .5rem;
@@ -132,17 +133,17 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 0 0% 0%;
+  --background: 0 0% 2%;
 
-  --foreground: 0 0% 92%;
+  --foreground: 0 0% 93%;
 
-  --border: 0 0% 15%;
+  --border: 0 0% 18%;
 
-  --card: 0 0% 8%;
+  --card: 270 8% 7%;
 
   --card-foreground: 0 0% 92%;
 
-  --card-border: 0 0% 12%;
+  --card-border: 270 6% 15%;
 
   --sidebar: 0 0% 12%;
 
@@ -166,28 +167,31 @@
 
   --popover-border: 0 0% 22%;
 
-  --primary: 276 88% 35%;
+  --primary: 274 78% 46%;
 
-  --primary-foreground: 276 10% 98%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 0 0% 20%;
+  /* Roxo claro para texto e ícones sobre fundo escuro */
+  --primary-text: 275 95% 80%;
+
+  --secondary: 0 0% 16%;
 
   --secondary-foreground: 0 0% 92%;
 
   --muted: 276 6% 18%;
 
-  --muted-foreground: 0 0% 65%;
+  --muted-foreground: 0 0% 70%;
 
   --accent: 276 8% 18%;
 
   --accent-foreground: 276 88% 75%;
 
-  --destructive: 0 84% 35%;
+  --destructive: 0 72% 42%;
 
   --destructive-foreground: 0 10% 98%;
 
-  --input: 0 0% 30%;
-  --ring: 276 88% 50%;
+  --input: 0 0% 32%;
+  --ring: 275 95% 75%;
   --chart-1: 276 88% 70%;
   --chart-2: 276 70% 60%;
   --chart-3: 0 0% 75%;
@@ -212,7 +216,50 @@
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
+    text-rendering: optimizeLegibility;
   }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  /* Foco sempre visível ao navegar pelo teclado */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .page-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.25rem, 7vw + 0.5rem, 4.75rem);
+    line-height: 1.05;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .page-subtitle {
+    @apply mt-3 max-w-2xl text-lg text-muted-foreground;
+  }
+}
+
+/* Texto em roxo: tom claro, legível sobre o preto. Botões continuam com o roxo forte. */
+@layer utilities {
+  .dark .text-primary { color: hsl(var(--primary-text)); }
+  .dark .border-primary { border-color: hsl(var(--primary-text) / 0.6); }
 }
 
 /**

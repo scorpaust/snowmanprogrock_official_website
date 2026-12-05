@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { ErrorPage } from "@/components/PageState";
+import { ContentImage } from "@/components/ContentImage";
 import { useParams, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Play } from "lucide-react";
 import type { News } from "@shared/schema";
 import { CommentSection } from "@/components/CommentSection";
+import { ConsentPlaceholder } from "@/components/ConsentBanner";
+import { useConsent } from "@/lib/consent";
 import { useSEO } from "@/hooks/use-seo";
 import { normalizeLanguage, routes } from "@/lib/routes";
 
@@ -22,8 +26,9 @@ interface NewsDetailProps {
 export default function NewsDetail({ language }: NewsDetailProps) {
   const { id } = useParams<{ id: string }>();
   const lang = normalizeLanguage(language);
+  const consent = useConsent();
   
-  const { data: allNews, isLoading } = useQuery<News[]>({ 
+  const { data: allNews, isLoading, isError, refetch } = useQuery<News[]>({ 
     queryKey: ["/api/news"] 
   });
 
@@ -63,7 +68,7 @@ export default function NewsDetail({ language }: NewsDetailProps) {
 
   const newsTitle = getTitle();
   const newsContent = getContent();
-  const newsImage = news?.imageUrl || (news?.images && news.images.length > 0 ? news.images[0] : undefined);
+  const newsImage = news?.images?.[0];
   useSEO({
     title: newsTitle || translate(t.loading),
     description: newsContent ? newsContent.substring(0, 160) : undefined,
@@ -72,6 +77,8 @@ export default function NewsDetail({ language }: NewsDetailProps) {
     type: "article",
     lang: language,
   });
+
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
 
   if (isLoading) {
     return (
@@ -112,8 +119,9 @@ export default function NewsDetail({ language }: NewsDetailProps) {
         <article data-testid={`article-news-${news.id}`}>
           {news.images && news.images.length > 0 && (
             <div className="aspect-video bg-muted/30 rounded-lg overflow-hidden mb-8">
-              <img
+              <ContentImage
                 src={news.images[0]}
+                sizes="100vw"
                 alt={getTitle()}
                 className="w-full h-full object-cover"
                 data-testid="img-news-main"
@@ -170,14 +178,14 @@ export default function NewsDetail({ language }: NewsDetailProps) {
                       className="relative aspect-video rounded-lg overflow-hidden bg-black/50 shadow-lg"
                       data-testid={`video-embed-${index}`}
                     >
-                      <iframe
-                        src={`https://www.youtube.com/embed/${videoId}?rel=0&modestbranding=1`}
+                      {!consent?.media ? <ConsentPlaceholder language={lang} service="YouTube" className="absolute inset-0" /> : <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`}
                         title={`${getTitle()} - ${translate(t.video)} ${index + 1}`}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                         allowFullScreen
                         className="absolute inset-0 w-full h-full"
                         loading="lazy"
-                      />
+                      />}
                     </div>
                   );
                 })}
@@ -191,8 +199,9 @@ export default function NewsDetail({ language }: NewsDetailProps) {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 {news.images.slice(1).map((image, index) => (
                   <div key={index} className="aspect-square bg-muted/30 rounded-lg overflow-hidden">
-                    <img
+                    <ContentImage
                       src={image}
+                      sizes="(min-width: 768px) 33vw, 50vw"
                       alt={`${getTitle()} - ${index + 2}`}
                       className="w-full h-full object-cover"
                       data-testid={`img-gallery-${index}`}

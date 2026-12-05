@@ -32,6 +32,8 @@ export default function CustomerAuth({ language }: CustomerAuthProps) {
     password: { pt: "Palavra-passe", en: "Password", fr: "Mot de passe", es: "Contraseña", de: "Passwort" },
     confirmPassword: { pt: "Confirmar palavra-passe", en: "Confirm password", fr: "Confirmer le mot de passe", es: "Confirmar contraseña", de: "Passwort bestätigen" },
     name: { pt: "Nome", en: "Name", fr: "Nom", es: "Nombre", de: "Name" },
+    showPassword: { pt: "Mostrar palavra-passe", en: "Show password", fr: "Afficher le mot de passe", es: "Mostrar contraseña", de: "Passwort anzeigen" },
+    hidePassword: { pt: "Esconder palavra-passe", en: "Hide password", fr: "Masquer le mot de passe", es: "Ocultar contraseña", de: "Passwort verbergen" },
     loginBtn: { pt: "Entrar", en: "Sign In", fr: "Se Connecter", es: "Entrar", de: "Anmelden" },
     registerBtn: { pt: "Criar Conta", en: "Create Account", fr: "Créer un Compte", es: "Crear Cuenta", de: "Konto Erstellen" },
     loginDesc: { pt: "Acede à tua área de cliente", en: "Access your customer area", fr: "Accédez à votre espace client", es: "Accede a tu área de cliente", de: "Greifen Sie auf Ihren Kundenbereich zu" },
@@ -141,9 +143,11 @@ export default function CustomerAuth({ language }: CustomerAuthProps) {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                        aria-label={translate(showPassword ? t.hidePassword : t.showPassword)}
+                        aria-pressed={showPassword}
+                        className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                       >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
                       </button>
                     </div>
                   </div>
@@ -210,9 +214,11 @@ export default function CustomerAuth({ language }: CustomerAuthProps) {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                        aria-label={translate(showPassword ? t.hidePassword : t.showPassword)}
+                        aria-pressed={showPassword}
+                        className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                       >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
                       </button>
                     </div>
                   </div>

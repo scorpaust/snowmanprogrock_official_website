@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ApiError, apiRequest, queryClient } from "@/lib/queryClient";
 import { Users as UsersIcon, Plus, Pencil, Trash2, Shield, UserCog } from "lucide-react";
 import type { User } from "@shared/schema";
 import { insertUserSchema } from "@shared/schema";
@@ -133,10 +133,10 @@ export default function UsersManagement() {
       setSelectedUser(null);
       form.reset();
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Erro",
-        description: "Falha ao atualizar utilizador.",
+        description: error instanceof ApiError && error.status === 409 ? error.message : "Falha ao atualizar utilizador.",
         variant: "destructive",
       });
     },
@@ -188,7 +188,7 @@ export default function UsersManagement() {
       email: user.email,
       password: "",
       role: user.role as "admin" | "editor",
-      isActive: user.isActive,
+      isActive: user.isActive === 1 ? 1 : 0,
     });
     setIsDialogOpen(true);
   };

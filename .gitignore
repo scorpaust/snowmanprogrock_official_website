@@ -6,3 +6,16 @@ vite.config.ts.*
 *.tar.gz
 /backup_base_dados.sql
 /backup_base_dados.sql.partial
+.env
+.env.*
+!.env.example
+.netlify
+*.sql.gz
+/backup_*
+/media-replit/
+/media-manifest.json
+test-results
+playwright-report
+.neon
+/media-otimizado/
+/backups/

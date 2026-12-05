@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, bigint, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -195,9 +195,49 @@ export const orders = pgTable("orders", {
   paymentMethod: text("payment_method"), // 'stripe', 'paypal', 'multibanco', 'mbway'
   paymentIntentId: text("payment_intent_id"), // Stripe payment intent ID
   notes: text("notes"),
+  shippingAmount: integer("shipping_amount").notNull().default(0), // in cents
+  checkoutKey: text("checkout_key").unique(),
+  requestHash: text("request_hash"),
+  stockReserved: integer("stock_reserved").notNull().default(0),
+  reservedUntil: timestamp("reserved_until"),
+  needsReview: integer("needs_review").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const shippingRates = pgTable("shipping_rates", {
+  country: text("country").primaryKey(), // ISO, e.g. "PT"
+  amount: integer("amount").notNull(), // in cents
+});
+
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+});
+
+export const mediaFiles = pgTable("media_files", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  ownerType: text("owner_type").notNull(),
+  ownerId: text("owner_id"),
+  mime: text("mime"),
+  size: bigint("size", { mode: "number" }).notNull(),
+  parts: integer("parts").notNull(),
+  sha256: text("sha256"),
+  visibility: text("visibility").notNull(),
+  status: text("status").notNull().default("uploading"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+export type MediaFile = typeof mediaFiles.$inferSelect;
+
+export const mediaParts = pgTable("media_parts", {
+  fileId: text("file_id").notNull().references(() => mediaFiles.id, { onDelete: "cascade" }),
+  n: integer("n").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+}, (t) => [primaryKey({ columns: [t.fileId, t.n] })]);
 
 // Order Items table
 export const orderItems = pgTable("order_items", {
@@ -241,7 +281,7 @@ export const bandMembers = pgTable("band_members", {
 // Comments table (for news and products)
 export const comments = pgTable("comments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(), // Display name for backward compatibility
+  userId: varchar("user_id").notNull().references(() => userProfiles.id, { onDelete: "cascade" }),
   userProfileId: varchar("user_profile_id").references(() => userProfiles.id, { onDelete: "set null" }),
   userName: text("user_name"), // Cached user name at time of comment
   userAvatar: text("user_avatar"), // Cached user avatar at time of comment
@@ -255,7 +295,10 @@ export const comments = pgTable("comments", {
 });
 
 // Insert Schemas
+const passwordSchema = z.string().min(8, "Password must be at least 8 characters").max(72, "Password must be at most 72 characters");
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true }).extend({
+  username: z.string().trim().min(3, "Username must be at least 3 characters").max(60),
+  password: passwordSchema,
   email: z.string().email("Invalid email address"),
   role: z.enum(['admin', 'editor']).default('editor'),
   isActive: z.union([z.literal(0), z.literal(1)]).default(1),
@@ -263,15 +306,33 @@ export const insertUserSchema = createInsertSchema(users).omit({ id: true, creat
 export const updateUserSchema = z.object({
   username: z.string().min(3, "Username must be at least 3 characters").optional(),
   email: z.string().email("Invalid email address").optional(),
-  password: z.string().min(8, "Password must be at least 8 characters").optional(),
+  password: passwordSchema.optional(),
   role: z.enum(['admin', 'editor']).optional(),
   isActive: z.union([z.literal(0), z.literal(1)]).optional(),
 }).strict(); // Reject unknown fields
 export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({ id: true, createdAt: true, updatedAt: true }).extend({
   email: z.string().email("Invalid email address"),
   name: z.string().min(2, "Name must be at least 2 characters"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: passwordSchema,
   isActive: z.union([z.literal(0), z.literal(1)]).default(1),
+});
+export const registerCustomerSchema = z.object({
+  email: z.string().trim().toLowerCase().email().max(254),
+  name: z.string().trim().min(2).max(100),
+  password: passwordSchema,
+});
+const profileText = (max: number) => z.string().trim().max(max).nullish();
+export const updateCustomerSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  avatar: z.union([z.literal(""), z.string().regex(/^\/objects\/uploads\/[0-9a-f-]{36}$/)]).nullish(),
+  biography: profileText(2000),
+  musicalTastes: profileText(1000),
+  preferredPaymentMethod: z.enum(["card", "multibanco", "mbway", "paypal"]).nullish(),
+  phone: profileText(40),
+  address: profileText(300),
+  city: profileText(100),
+  postalCode: profileText(20),
+  country: profileText(60),
 });
 export const insertCommentSchema = createInsertSchema(comments).omit({ id: true, createdAt: true, updatedAt: true }).extend({
   contentType: z.enum(['news', 'product']),
@@ -314,7 +375,24 @@ export const insertGallerySchema = createInsertSchema(gallery).omit({ id: true, 
   thumbnail: z.string().optional(),
 });
 export const updateGallerySchema = insertGallerySchema.partial();
-export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, ticketId: true, status: true, createdAt: true, updatedAt: true });
+const optionalText = (max: number) => z.string().trim().max(max).optional().nullable();
+export const contactStatuses = ["received", "pending", "resolved"] as const;
+// Lista fechada: só estes campos entram, com tamanhos máximos.
+export const insertContactSchema = z.object({
+  type: z.enum(["geral", "eventos", "parc", "loja", "imprensa"]),
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(254),
+  phone: optionalText(40),
+  message: z.string().trim().min(10).max(5000),
+  eventDate: optionalText(40),
+  eventLocation: optionalText(200),
+  expectedAttendees: optionalText(40),
+  partnershipType: optionalText(100),
+  companyName: optionalText(200),
+  storeInquiryType: optionalText(100),
+  outletName: optionalText(200),
+  deadline: optionalText(40),
+}).strict();
 export const insertBiographySchema = createInsertSchema(biography).omit({ id: true }).extend({
   content: z.string().max(800, "Biography must be 800 characters or less"),
   contentEn: z.string().max(800, "Biography must be 800 characters or less").optional(),

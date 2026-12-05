@@ -1,19 +1,9 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import type { ReactNode } from "react";
-import Uppy from "@uppy/core";
-import Dashboard from "@uppy/dashboard";
-import "@uppy/core/dist/style.min.css";
-import "@uppy/dashboard/dist/style.min.css";
-import AwsS3 from "@uppy/aws-s3";
-import type { UploadResult } from "@uppy/core";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { ApiError } from "@/lib/queryClient";
+import { uploadFile, type UploadKind } from "@/lib/upload";
 
 interface UploaderLocale {
   dialogTitle: string;
@@ -27,160 +17,142 @@ interface UploaderLocale {
   dropHint: string;
 }
 
+// O mesmo formato que as páginas já usavam.
+export type UploadResult = { successful: { uploadURL: string; name: string }[]; failed: { name: string; error: string }[] };
+
 interface ObjectUploaderProps {
+  /** "media" escolhe imagem ou vídeo conforme o ficheiro. */
+  kind: UploadKind | "media";
   maxNumberOfFiles?: number;
   maxFileSize?: number;
-  onGetUploadParameters: () => Promise<{
-    method: "PUT";
-    url: string;
-  }>;
-  onComplete?: (
-    result: UploadResult<Record<string, unknown>, Record<string, unknown>>
-  ) => void;
+  accept?: string[];
+  onComplete?: (result: UploadResult) => void;
   buttonClassName?: string;
   children: ReactNode;
   variant?: "default" | "outline" | "ghost" | "secondary";
-  accept?: string[];
   "data-testid"?: string;
   locale?: UploaderLocale;
 }
 
 const defaultLocale: UploaderLocale = {
-  dialogTitle: "Carregar Ficheiro",
-  dialogDescription: "Arraste ficheiros para aqui ou clique para selecionar",
-  dropPasteFiles: "Arraste ficheiros aqui ou %{browseFiles}",
-  browseFiles: "procure no computador",
-  uploadComplete: "Upload completo",
+  dialogTitle: "Carregar ficheiro",
+  dialogDescription: "Arrasta ficheiros para aqui ou escolhe no computador.",
+  dropPasteFiles: "Arrasta ficheiros para aqui ou %{browseFiles}",
+  browseFiles: "escolhe no computador",
+  uploadComplete: "Envio concluído",
   done: "Concluído",
   removeFile: "Remover ficheiro",
   myDevice: "O meu dispositivo",
-  dropHint: "Largue os ficheiros aqui",
+  dropHint: "Larga os ficheiros aqui",
 };
 
+const ERRORS: Record<string, string> = {
+  too_large: "O ficheiro é grande demais.",
+  type_not_allowed: "Este tipo de ficheiro não é aceite.",
+  checksum_mismatch: "O ficheiro chegou estragado. Tenta de novo.",
+  uploads_unavailable: "O envio de ficheiros está indisponível.",
+};
+
+const matches = (file: File, accept?: string[]) => !accept?.length || accept.some((a) =>
+  a.startsWith(".") ? file.name.toLowerCase().endsWith(a) : a.endsWith("/*") ? file.type.startsWith(a.slice(0, -1)) : file.type === a);
+
 export function ObjectUploader({
-  maxNumberOfFiles = 1,
-  maxFileSize = 10485760,
-  onGetUploadParameters,
-  onComplete,
-  buttonClassName,
-  children,
-  variant = "default",
-  accept,
-  "data-testid": dataTestId,
-  locale = defaultLocale,
+  kind, maxNumberOfFiles = 1, maxFileSize, accept, onComplete, buttonClassName, children,
+  variant = "default", "data-testid": dataTestId, locale = defaultLocale,
 }: ObjectUploaderProps) {
-  const [showModal, setShowModal] = useState(false);
-  const dashboardRef = useRef<HTMLDivElement>(null);
-  const uppyRef = useRef<Uppy | null>(null);
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<{ name: string; progress: number; error?: string; phase?: string; note?: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const [browseBefore, browseAfter] = locale.dropPasteFiles.split("%{browseFiles}");
 
-  // Keep latest callbacks in refs so the Uppy instance is NOT destroyed and
-  // recreated when the parent re-renders (which loses added files and leaves
-  // a dead dashboard whose upload button does nothing).
-  const onGetUploadParametersRef = useRef(onGetUploadParameters);
-  const onCompleteRef = useRef(onComplete);
-  const localeRef = useRef(locale);
-  useEffect(() => {
-    onGetUploadParametersRef.current = onGetUploadParameters;
-    onCompleteRef.current = onComplete;
-    localeRef.current = locale;
-  });
-
-  const handleComplete = useCallback((result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
-    onCompleteRef.current?.(result);
-    setShowModal(false);
-  }, []);
-
-  const acceptKey = accept?.join(",") ?? "";
-
-  useEffect(() => {
-    if (!showModal) return;
-
-    let uppy: Uppy | null = null;
-    
-    const timeoutId = setTimeout(() => {
-      if (!dashboardRef.current) return;
-
-      const restrictions: Record<string, unknown> = {
-        maxNumberOfFiles,
-        maxFileSize,
-      };
-
-      if (acceptKey) {
-        restrictions.allowedFileTypes = acceptKey.split(",");
+  const send = async (files: File[]) => {
+    if (busy || files.length === 0) return;
+    const chosen = files.slice(0, maxNumberOfFiles);
+    setRows(chosen.map((f) => ({ name: f.name, progress: 0 })));
+    setBusy(true);
+    const result: UploadResult = { successful: [], failed: [] };
+    const update = (i: number, change: Partial<{ progress: number; error: string; phase: string; note: string }>) =>
+      setRows((r) => r.map((row, n) => (n === i ? { ...row, ...change } : row)));
+    for (const [i, file] of chosen.entries()) {
+      try {
+        if (!matches(file, accept)) throw new ApiError(415, "type_not_allowed");
+        const k = kind === "media" ? (file.type.startsWith("video/") ? "video" : "image") : kind;
+        let ready = file;
+        // Vídeos: comprimidos aqui, antes de enviar, para abrirem depressa e não travarem.
+        if (k === "video") {
+          update(i, { phase: "A comprimir" });
+          const { prepareVideo } = await import("@/lib/compress-video");
+          const result = await prepareVideo(file, (p) => update(i, { progress: p * 0.6 }));
+          ready = result.file;
+          const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
+          update(i, { note: result.compressed
+            ? `Vídeo preparado para a web: ${mb(file.size)} → ${mb(ready.size)}.`
+            : "Este browser não conseguiu comprimir o vídeo: foi enviado tal como está e pode carregar devagar. Usa o Chrome ou o Edge atualizados." });
+        }
+        if (maxFileSize && ready.size > maxFileSize) throw new ApiError(413, "too_large");
+        const base = k === "video" ? 0.6 : 0;
+        update(i, { phase: "A enviar" });
+        const path = await uploadFile(ready, k, (p) => update(i, { progress: base + p * (1 - base) }));
+        result.successful.push({ uploadURL: path, name: file.name });
+      } catch (error) {
+        const message = (error instanceof ApiError && ERRORS[error.message]) || "O envio falhou. Tenta de novo.";
+        update(i, { error: message });
+        result.failed.push({ name: file.name, error: message });
       }
-
-      uppy = new Uppy({
-        restrictions,
-        autoProceed: false,
-      })
-        .use(AwsS3, {
-          shouldUseMultipart: false,
-          getUploadParameters: () => onGetUploadParametersRef.current(),
-        })
-        .use(Dashboard, {
-          inline: true,
-          target: dashboardRef.current,
-          proudlyDisplayPoweredByUppy: false,
-          width: "100%",
-          height: 350,
-          theme: "dark",
-          locale: {
-            strings: {
-              dropPasteFiles: localeRef.current.dropPasteFiles,
-              browseFiles: localeRef.current.browseFiles,
-              uploadComplete: localeRef.current.uploadComplete,
-              done: localeRef.current.done,
-              removeFile: localeRef.current.removeFile,
-              myDevice: localeRef.current.myDevice,
-              dropHint: localeRef.current.dropHint,
-            },
-          },
-        })
-        .on("complete", handleComplete);
-
-      uppyRef.current = uppy;
-    }, 100);
-
-    return () => {
-      clearTimeout(timeoutId);
-      if (uppy) {
-        uppy.destroy();
-      }
-      uppyRef.current = null;
-    };
-  }, [showModal, maxNumberOfFiles, maxFileSize, acceptKey, handleComplete]);
-
-  const handleOpenChange = (open: boolean) => {
-    setShowModal(open);
-    if (!open && uppyRef.current) {
-      uppyRef.current.clear();
     }
+    setBusy(false);
+    if (result.successful.length) onComplete?.(result);
+    if (result.failed.length === 0 && !chosen.some((f) => f.type.startsWith("video/"))) setOpen(false);
+  };
+
+  const drop = (e: DragEvent) => {
+    e.preventDefault();
+    send(Array.from(e.dataTransfer.files));
   };
 
   return (
     <div>
-      <Button 
-        onClick={() => setShowModal(true)} 
-        className={buttonClassName}
-        variant={variant}
-        type="button"
-        data-testid={dataTestId || "button-upload-file"}
-      >
+      <Button onClick={() => { setRows([]); setOpen(true); }} className={buttonClassName} variant={variant} type="button" data-testid={dataTestId || "button-upload-file"}>
         {children}
       </Button>
-
-      <Dialog open={showModal} onOpenChange={handleOpenChange}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>{locale.dialogTitle}</DialogTitle>
-            <DialogDescription>
-              {locale.dialogDescription}
-            </DialogDescription>
+            <DialogDescription>{locale.dialogDescription}</DialogDescription>
           </DialogHeader>
-          <div 
-            ref={dashboardRef} 
-            className="w-full min-h-[350px]"
-          />
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={drop}
+            className="rounded-md border-2 border-dashed border-border p-8 text-center"
+            data-testid="upload-dropzone"
+          >
+            <p>
+              {browseBefore}
+              <button type="button" className="text-primary underline" onClick={() => input.current?.click()} disabled={busy}>{locale.browseFiles}</button>
+              {browseAfter}
+            </p>
+            <input
+              ref={input}
+              type="file"
+              className="sr-only"
+              multiple={maxNumberOfFiles > 1}
+              accept={accept?.join(",")}
+              onChange={(e) => { send(Array.from(e.target.files ?? [])); e.target.value = ""; }}
+              data-testid="input-upload-file"
+            />
+          </div>
+          <ul className="space-y-3" aria-live="polite">
+            {rows.map((row) => (
+              <li key={row.name} className="space-y-1">
+                <p className="text-sm">{row.name}{row.phase && !row.error ? ` · ${row.phase}` : ""}</p>
+                {row.note && <p className="text-xs text-muted-foreground" data-testid="upload-note">{row.note}</p>}
+                {row.error ? <p role="alert" className="text-sm text-red-400">{row.error}</p>
+                  : <Progress value={row.progress * 100} aria-label={row.name} />}
+              </li>
+            ))}
+          </ul>
         </DialogContent>
       </Dialog>
     </div>

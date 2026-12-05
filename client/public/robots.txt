@@ -1,0 +1,10 @@
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+Disallow: /cliente
+Disallow: /account
+Disallow: /auth
+Disallow: /loja/checkout
+Disallow: /store/checkout
+
+Sitemap: https://www.snowmanprogrock.com/sitemap.xml

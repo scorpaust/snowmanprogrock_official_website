@@ -1,624 +1,250 @@
-import { useState, useRef } from "react";
-import { useLocation } from "wouter";
-import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
-import { useCart } from "@/hooks/use-cart";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
+import { CreditCard, Loader2, LogIn, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { ShoppingCart, CreditCard, Loader2, Trash2, LogIn } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
-import { normalizeLanguage, routes } from "@/lib/routes";
+import { useCart } from "@/hooks/use-cart";
+import { useToast } from "@/hooks/use-toast";
+import { checkoutText, countryName, formatEuros } from "@/lib/checkout-text";
+import { ApiError, apiRequest } from "@/lib/queryClient";
+import { normalizeLanguage, routes, type Language } from "@/lib/routes";
 
-const stripePublicKey = import.meta.env.VITE_STRIPE_PUBLIC_KEY;
-const stripePromise = stripePublicKey ? loadStripe(stripePublicKey) : null;
+const stripeKey = import.meta.env.VITE_STRIPE_PUBLIC_KEY;
+let stripePromise: ReturnType<typeof loadStripe> | null = null;
+// O Stripe só é carregado quando o cliente chega ao pagamento.
+const getStripe = () => (stripePromise ??= stripeKey ? loadStripe(stripeKey) : null);
 
-interface CheckoutFormProps {
-  returnPath: string;
-  onSuccess: () => void;
+const ATTEMPT_KEY = "snowman_checkout_attempt";
+export const PENDING_ORDER_KEY = "snowman_checkout_order";
+
+// O mesmo pedido usa sempre a mesma chave, mesmo depois de recarregar a página.
+function attemptKey(payload: string): string {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) || "{}");
+    if (saved.payload === payload) return saved.key;
+  } catch {
+    // Dados estragados: cria-se uma chave nova.
+  }
+  const key = crypto.randomUUID();
+  sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ payload, key }));
+  return key;
 }
 
-function CheckoutForm({ returnPath, onSuccess }: CheckoutFormProps) {
+type Config = { open: boolean; shippingRates: { country: string; amount: number }[] };
+type Quote = { lines: { productId: string; price: number; total: number }[]; subtotal: number; shipping: number | null; total: number | null; needsShipping: boolean };
+
+function PaymentForm({ language, returnPath, total }: { language: Language; returnPath: string; total: number }) {
+  const t = checkoutText[language];
   const stripe = useStripe();
   const elements = useElements();
-  const { toast } = useToast();
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-
-    if (!stripe || !elements) {
-      return;
-    }
-
-    setIsProcessing(true);
-
-    try {
-      const { error } = await stripe.confirmPayment({
-        elements,
-        confirmParams: {
-          return_url: `${window.location.origin}${returnPath}`,
-        },
-      });
-
-      if (error) {
-        toast({
-          title: "Pagamento Falhado",
-          description: error.message || "Ocorreu um erro ao processar o pagamento",
-          variant: "destructive",
-        });
-      } else {
-        toast({
-          title: "Pagamento Bem-Sucedido",
-          description: "Obrigado pela sua compra!",
-        });
-        onSuccess();
-      }
-    } catch (err: any) {
-      toast({
-        title: "Erro",
-        description: err.message || "Ocorreu um erro inesperado",
-        variant: "destructive",
-      });
-    } finally {
-      setIsProcessing(false);
-    }
+    if (!stripe || !elements) return;
+    setBusy(true);
+    setProblem("");
+    // Se resultar, o Stripe leva o cliente para a confirmação.
+    const { error } = await stripe.confirmPayment({
+      elements, confirmParams: { return_url: `${window.location.origin}${returnPath}` },
+    });
+    setProblem(error?.message || t.tryAgain);
+    setBusy(false);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Métodos de pagamento disponíveis: Cartão de Crédito/Débito, Multibanco, MB WAY
-        </p>
-        <div className="bg-muted/50 p-6 rounded-md">
-          <PaymentElement 
-            options={{
-              layout: {
-                type: 'tabs',
-                defaultCollapsed: false,
-              },
-            }}
-          />
-        </div>
-      </div>
-
-      <Button
-        type="submit"
-        disabled={!stripe || isProcessing}
-        className="w-full"
-        size="lg"
-        data-testid="button-complete-payment"
-      >
-        {isProcessing ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            A processar...
-          </>
-        ) : (
-          <>
-            <CreditCard className="mr-2 h-4 w-4" />
-            Concluir Pagamento
-          </>
-        )}
+    <form onSubmit={submit} className="space-y-6">
+      <PaymentElement options={{ layout: "tabs" }} />
+      {problem && <p role="alert" className="text-sm text-red-400">{t.paymentFailed}: {problem}</p>}
+      <Button type="submit" size="lg" className="w-full" disabled={!stripe || busy} data-testid="button-complete-payment">
+        {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
+        {busy ? t.working : `${t.pay} ${formatEuros(total, language)}`}
       </Button>
     </form>
   );
 }
 
-type UserProfile = {
-  id: string;
-  email: string;
-  name: string;
-};
-
-export default function Checkout({ language = 'pt' }: { language?: string }) {
+export default function Checkout({ language = "pt" }: { language?: string }) {
   const lang = normalizeLanguage(language);
+  const t = checkoutText[lang];
   const [, navigate] = useLocation();
-  const { cart, items, total, clearCart } = useCart();
+  const { items, updateQuantity, removeItem, clearCart } = useCart();
   const { toast } = useToast();
-  const [clientSecret, setClientSecret] = useState("");
-  const [orderId, setOrderId] = useState("");
-  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
-  const hasCreatedOrder = useRef(false);
-  const [customerInfo, setCustomerInfo] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    city: "",
-    postalCode: "",
-    country: "Portugal",
+  const [info, setInfo] = useState({ name: "", email: "", phone: "", street: "", city: "", postalCode: "", country: "" });
+  const [payment, setPayment] = useState<{ orderId: string; clientSecret: string; total: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const { data: config } = useQuery<Config>({ queryKey: ["/api/shop/config"] });
+  const { data: user, isLoading: userLoading } = useQuery<{ id: string }>({ queryKey: ["/api/customer/me"] });
+
+  const cartItems = items.map((i) => ({ productId: i.product.id, quantity: i.quantity }));
+  const { data: quote, error: quoteError, isFetching } = useQuery<Quote>({
+    queryKey: ["/api/checkout/quote", JSON.stringify(cartItems), info.country],
+    queryFn: async () => (await apiRequest("POST", "/api/checkout/quote", { items: cartItems, ...(info.country && { country: info.country }) })).json(),
+    enabled: cartItems.length > 0 && !payment,
+    staleTime: 0,
   });
 
-  const { data: currentUser, isLoading: isLoadingUser } = useQuery<UserProfile>({
-    queryKey: ['/api/customer/me'],
-    retry: false,
-  });
+  const errorText = (error: unknown) => (error instanceof ApiError && t.errors[error.message]) || t.tryAgain;
+  const set = (field: keyof typeof info) => (e: { target: { value: string } }) => setInfo({ ...info, [field]: e.target.value });
+  const needsShipping = quote?.needsShipping ?? items.some((i) => i.product.type !== "digital");
 
-  const translations = {
-    pt: {
-      title: "Finalizar Compra",
-      cart: "Carrinho",
-      empty: "O seu carrinho está vazio",
-      goToShop: "Ir para a Loja",
-      customerInfo: "Informações do Cliente",
-      name: "Nome Completo",
-      email: "Email",
-      phone: "Telefone",
-      address: "Morada",
-      city: "Cidade",
-      postalCode: "Código Postal",
-      country: "País",
-      paymentInfo: "Informações de Pagamento",
-      subtotal: "Subtotal",
-      total: "Total",
-      processing: "A processar...",
-      clearCart: "Limpar Carrinho",
-      loginRequired: "Inicie sessão para finalizar a compra",
-      login: "Iniciar Sessão",
-      register: "ou crie uma conta",
-      quantity: "Quantidade",
-      continueToPayment: "Continuar para Pagamento",
-      creatingOrder: "A criar pedido...",
-      orderCreated: "Pedido criado",
-      selectPaymentMethod: "Por favor, selecione o seu método de pagamento.",
-      errorFillFields: "Por favor, preencha o nome e email.",
-      error: "Erro",
-      errorCreateOrder: "Não foi possível criar o pedido. Por favor, tente novamente.",
-      paymentMethods: "Métodos de pagamento disponíveis: Cartão de Crédito/Débito, Multibanco, MB WAY",
-      completePayment: "Concluir Pagamento",
-      processingPayment: "A processar...",
-      paymentFailed: "Pagamento Falhado",
-      paymentError: "Ocorreu um erro ao processar o pagamento",
-      paymentSuccess: "Pagamento Bem-Sucedido",
-      thankYou: "Obrigado pela sua compra!",
-    },
-    en: {
-      title: "Checkout",
-      cart: "Cart",
-      empty: "Your cart is empty",
-      goToShop: "Go to Shop",
-      customerInfo: "Customer Information",
-      name: "Full Name",
-      email: "Email",
-      phone: "Phone",
-      address: "Address",
-      city: "City",
-      postalCode: "Postal Code",
-      country: "Country",
-      paymentInfo: "Payment Information",
-      subtotal: "Subtotal",
-      total: "Total",
-      processing: "Processing...",
-      clearCart: "Clear Cart",
-      loginRequired: "Login to complete your purchase",
-      login: "Login",
-      register: "or create an account",
-      quantity: "Quantity",
-      continueToPayment: "Continue to Payment",
-      creatingOrder: "Creating order...",
-      orderCreated: "Order created",
-      selectPaymentMethod: "Please select your preferred payment method.",
-      errorFillFields: "Please fill in name and email.",
-      error: "Error",
-      errorCreateOrder: "Could not create order. Please try again.",
-      paymentMethods: "Available payment methods: Credit/Debit Card, Multibanco, MB WAY",
-      completePayment: "Complete Payment",
-      processingPayment: "Processing...",
-      paymentFailed: "Payment Failed",
-      paymentError: "An error occurred while processing the payment",
-      paymentSuccess: "Payment Successful",
-      thankYou: "Thank you for your purchase!",
-    },
-    fr: {
-      title: "Finaliser l'achat",
-      cart: "Panier",
-      empty: "Votre panier est vide",
-      goToShop: "Aller à la boutique",
-      customerInfo: "Informations client",
-      name: "Nom complet",
-      email: "Email",
-      phone: "Téléphone",
-      address: "Adresse",
-      city: "Ville",
-      postalCode: "Code postal",
-      country: "Pays",
-      paymentInfo: "Informations de paiement",
-      subtotal: "Sous-total",
-      total: "Total",
-      processing: "Traitement...",
-      clearCart: "Vider le panier",
-      loginRequired: "Connectez-vous pour finaliser votre achat",
-      login: "Se connecter",
-      register: "ou créez un compte",
-      quantity: "Quantité",
-      continueToPayment: "Continuer vers le paiement",
-      creatingOrder: "Création de la commande...",
-      orderCreated: "Commande créée",
-      selectPaymentMethod: "Veuillez sélectionner votre mode de paiement.",
-      errorFillFields: "Veuillez remplir le nom et l'email.",
-      error: "Erreur",
-      errorCreateOrder: "Impossible de créer la commande. Veuillez réessayer.",
-      paymentMethods: "Modes de paiement disponibles: Carte de crédit/débit, Multibanco, MB WAY",
-      completePayment: "Finaliser le paiement",
-      processingPayment: "Traitement...",
-      paymentFailed: "Paiement échoué",
-      paymentError: "Une erreur s'est produite lors du traitement du paiement",
-      paymentSuccess: "Paiement réussi",
-      thankYou: "Merci pour votre achat!",
-    },
-    es: {
-      title: "Finalizar Compra",
-      cart: "Carrito",
-      empty: "Tu carrito está vacío",
-      goToShop: "Ir a la Tienda",
-      customerInfo: "Información del Cliente",
-      name: "Nombre Completo",
-      email: "Email",
-      phone: "Teléfono",
-      address: "Dirección",
-      city: "Ciudad",
-      postalCode: "Código Postal",
-      country: "País",
-      paymentInfo: "Información de Pago",
-      subtotal: "Subtotal",
-      total: "Total",
-      processing: "Procesando...",
-      clearCart: "Vaciar Carrito",
-      loginRequired: "Inicia sesión para completar tu compra",
-      login: "Iniciar Sesión",
-      register: "o crea una cuenta",
-      quantity: "Cantidad",
-      continueToPayment: "Continuar al Pago",
-      creatingOrder: "Creando pedido...",
-      orderCreated: "Pedido creado",
-      selectPaymentMethod: "Por favor, selecciona tu método de pago.",
-      errorFillFields: "Por favor, rellena el nombre y email.",
-      error: "Error",
-      errorCreateOrder: "No se pudo crear el pedido. Por favor, inténtalo de nuevo.",
-      paymentMethods: "Métodos de pago disponibles: Tarjeta de Crédito/Débito, Multibanco, MB WAY",
-      completePayment: "Completar Pago",
-      processingPayment: "Procesando...",
-      paymentFailed: "Pago Fallido",
-      paymentError: "Ocurrió un error al procesar el pago",
-      paymentSuccess: "Pago Exitoso",
-      thankYou: "¡Gracias por tu compra!",
-    },
-    de: {
-      title: "Kasse",
-      cart: "Warenkorb",
-      empty: "Ihr Warenkorb ist leer",
-      goToShop: "Zum Shop",
-      customerInfo: "Kundeninformationen",
-      name: "Vollständiger Name",
-      email: "E-Mail",
-      phone: "Telefon",
-      address: "Adresse",
-      city: "Stadt",
-      postalCode: "Postleitzahl",
-      country: "Land",
-      paymentInfo: "Zahlungsinformationen",
-      subtotal: "Zwischensumme",
-      total: "Gesamt",
-      processing: "Verarbeitung...",
-      clearCart: "Warenkorb leeren",
-      loginRequired: "Melden Sie sich an, um Ihren Einkauf abzuschließen",
-      login: "Anmelden",
-      register: "oder erstellen Sie ein Konto",
-      quantity: "Menge",
-      continueToPayment: "Weiter zur Zahlung",
-      creatingOrder: "Bestellung wird erstellt...",
-      orderCreated: "Bestellung erstellt",
-      selectPaymentMethod: "Bitte wählen Sie Ihre bevorzugte Zahlungsmethode.",
-      errorFillFields: "Bitte füllen Sie Name und E-Mail aus.",
-      error: "Fehler",
-      errorCreateOrder: "Bestellung konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
-      paymentMethods: "Verfügbare Zahlungsmethoden: Kredit-/Debitkarte, Multibanco, MB WAY",
-      completePayment: "Zahlung abschließen",
-      processingPayment: "Verarbeitung...",
-      paymentFailed: "Zahlung fehlgeschlagen",
-      paymentError: "Bei der Zahlungsverarbeitung ist ein Fehler aufgetreten",
-      paymentSuccess: "Zahlung erfolgreich",
-      thankYou: "Vielen Dank für Ihren Einkauf!",
-    },
-  };
-
-  const t = translations[language as keyof typeof translations] || translations.pt;
-
-  const handleCreateOrder = async () => {
-    if (hasCreatedOrder.current || isCreatingOrder) {
-      return;
-    }
-
-    if (!customerInfo.name || !customerInfo.email) {
-      toast({
-        title: "Erro",
-        description: "Por favor, preencha o nome e email.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsCreatingOrder(true);
-    hasCreatedOrder.current = true;
-
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!quote || quote.total === null || busy) return;
+    setBusy(true);
+    const { name, email, phone, ...address } = info;
+    const body = { items: cartItems, expectedTotal: quote.total, name, email, ...(phone && { phone }), ...(needsShipping && { address }) };
+    const payload = JSON.stringify(body);
     try {
-      const orderData = {
-        customerName: customerInfo.name,
-        customerEmail: customerInfo.email,
-        customerPhone: customerInfo.phone || "",
-        shippingAddress: `${customerInfo.address}, ${customerInfo.city}, ${customerInfo.postalCode}, ${customerInfo.country}`,
-        items: items.map(item => ({
-          productId: item.product.id,
-          quantity: item.quantity,
-        })),
-      };
-
-      console.log("Creating order with payment intent...");
-      const response = await apiRequest("POST", "/api/orders/create-with-payment", orderData);
-      const orderResponse: any = await response.json();
-      console.log("Order response received:", {
-        orderId: orderResponse.orderId,
-        hasClientSecret: !!orderResponse.clientSecret
-      });
-      
-      if (!orderResponse.clientSecret) {
-        throw new Error("No client secret received from server. Please check Stripe configuration.");
-      }
-      
-      setOrderId(orderResponse.orderId);
-      setClientSecret(orderResponse.clientSecret);
-      
-      toast({
-        title: "Pedido criado",
-        description: "Por favor, selecione o seu método de pagamento preferido abaixo.",
-      });
-    } catch (error: any) {
-      console.error("Error creating order:", error);
-      hasCreatedOrder.current = false;
-      toast({
-        title: "Erro",
-        description: error.message || "Não foi possível criar o pedido. Por favor, tente novamente.",
-        variant: "destructive",
-      });
+      const res = await apiRequest("POST", "/api/checkout", { ...body, checkoutKey: attemptKey(payload) });
+      const order = await res.json();
+      sessionStorage.setItem(PENDING_ORDER_KEY, order.orderId);
+      setPayment(order);
+    } catch (error) {
+      // Uma compra expirada precisa de uma chave nova.
+      if (error instanceof ApiError && error.message.startsWith("checkout_")) sessionStorage.removeItem(ATTEMPT_KEY);
+      toast({ title: t.error, description: errorText(error), variant: "destructive" });
     } finally {
-      setIsCreatingOrder(false);
+      setBusy(false);
     }
   };
 
-  const handlePaymentSuccess = () => {
-    clearCart();
-    queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-    navigate(routes.order(lang, orderId));
-  };
+  const message = (text: string, extra?: React.ReactNode) => (
+    <div className="container mx-auto max-w-md px-4 pb-16 pt-24">
+      <h1 className="mb-6 text-3xl font-bold" data-testid="text-checkout-title">{t.title}</h1>
+      <Card>
+        <CardContent className="space-y-4 pt-6">
+          <p data-testid="text-checkout-message">{text}</p>
+          {extra}
+          <Button variant={extra ? "outline" : "default"} className="w-full" onClick={() => navigate(routes.store(lang))} data-testid="button-go-to-shop">{t.goToShop}</Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
 
-  if (items.length === 0) {
-    return (
-      <div className="container mx-auto px-4 py-16 pt-24">
-        <Card className="max-w-md mx-auto">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5" />
-              {t.cart}
-            </CardTitle>
-            <CardDescription>{t.empty}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button onClick={() => navigate(routes.store(lang))} className="w-full" data-testid="button-go-to-shop">
-              {t.goToShop}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (items.length === 0) return message(t.empty);
+  if (config && !config.open) return message(t.closed);
+  if (!userLoading && !user) {
+    return message(t.loginRequired, (
+      <>
+        <p className="text-sm text-muted-foreground">{t.loginHint}</p>
+        <Button asChild className="w-full"><Link href={routes.auth(lang)} data-testid="button-login-to-checkout"><LogIn className="mr-2 h-4 w-4" />{t.login}</Link></Button>
+      </>
+    ));
   }
 
-  if (!isLoadingUser && !currentUser) {
-    return (
-      <div className="min-h-screen bg-background py-12 pt-24">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <h1 className="text-4xl font-bold mb-8" data-testid="text-checkout-title">{t.title}</h1>
-          <Card className="max-w-md mx-auto">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <LogIn className="h-5 w-5" />
-                {t.loginRequired}
-              </CardTitle>
+  const field = (id: keyof typeof info, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} value={info[id]} onChange={set(id)} required disabled={!!payment} data-testid={`input-${id}`} {...props} />
+    </div>
+  );
+
+  return (
+    <div className="container mx-auto max-w-6xl px-4 pb-16 pt-24">
+      <h1 className="mb-8 text-3xl font-bold sm:text-4xl" data-testid="text-checkout-title">{t.title}</h1>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="space-y-6 lg:order-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2"><ShoppingCart className="h-5 w-5" />{t.cart}</CardTitle>
+              {!payment && <Button variant="ghost" size="sm" onClick={clearCart} data-testid="button-clear-cart"><Trash2 className="mr-1 h-4 w-4" />{t.clear}</Button>}
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-muted-foreground text-center">{t.register}</p>
-              <Link href={routes.auth(lang)}>
-                <Button className="w-full" data-testid="button-login-to-checkout">
-                  <LogIn className="h-4 w-4 mr-2" />
-                  {t.login}
-                </Button>
-              </Link>
-              <Button variant="outline" onClick={() => navigate(routes.store(lang))} className="w-full" data-testid="button-back-to-shop">
-                {t.goToShop}
-              </Button>
+              {items.map(({ product, quantity }) => {
+                const names: Record<string, string | null> = { en: product.nameEn, fr: product.nameFr, es: product.nameEs, de: product.nameDe };
+                const name = names[lang] || product.name;
+                const line = quote?.lines.find((l) => l.productId === product.id);
+                const price = line?.price ?? product.price;
+                return (
+                  <div key={product.id} className="space-y-2" data-testid={`cart-item-${product.id}`}>
+                    <div className="flex justify-between gap-4">
+                      <p className="font-medium">{name}</p>
+                      <p>{formatEuros(price * quantity, lang)}</p>
+                    </div>
+                    {price !== product.price && <p className="text-sm text-amber-300" data-testid="text-price-changed">{t.priceChanged}</p>}
+                    {payment ? <p className="text-sm text-muted-foreground">{t.quantity}: {quantity}</p> : (
+                      <div className="flex items-center gap-2">
+                        <Button type="button" variant="outline" size="icon" aria-label={`${t.quantity} -1: ${name}`} disabled={quantity <= 1} onClick={() => updateQuantity(product.id, quantity - 1)}><Minus className="h-4 w-4" /></Button>
+                        <span aria-label={t.quantity} data-testid={`text-quantity-${product.id}`}>{quantity}</span>
+                        <Button type="button" variant="outline" size="icon" aria-label={`${t.quantity} +1: ${name}`} disabled={quantity >= 20} onClick={() => updateQuantity(product.id, quantity + 1)}><Plus className="h-4 w-4" /></Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => removeItem(product.id)} data-testid={`button-remove-${product.id}`}>{t.remove}</Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <Separator />
+              {quoteError ? <p role="alert" className="text-sm text-red-400" data-testid="text-quote-error">{errorText(quoteError)}</p> : (
+                <dl className="space-y-2">
+                  <div className="flex justify-between text-sm"><dt>{t.subtotal}</dt><dd>{quote ? formatEuros(quote.subtotal, lang) : "…"}</dd></div>
+                  <div className="flex justify-between text-sm"><dt>{t.shipping}</dt><dd data-testid="text-shipping">{!quote ? "…" : quote.shipping === null ? t.chooseCountry : quote.shipping === 0 ? t.free : formatEuros(quote.shipping, lang)}</dd></div>
+                  <div className="flex justify-between text-lg font-bold"><dt>{t.total}</dt><dd data-testid="text-total-amount">{quote && quote.total !== null ? formatEuros(quote.total, lang) : "…"}</dd></div>
+                </dl>
+              )}
             </CardContent>
           </Card>
         </div>
-      </div>
-    );
-  }
 
-  return (
-    <div className="min-h-screen bg-background py-12 pt-24">
-      <div className="container mx-auto px-4 max-w-6xl">
-        <h1 className="text-4xl font-bold mb-8" data-testid="text-checkout-title">{t.title}</h1>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="space-y-6">
+        <div className="space-y-6">
+          <form onSubmit={submit}>
             <Card>
-              <CardHeader>
-                <CardTitle>{t.customerInfo}</CardTitle>
-              </CardHeader>
+              <CardHeader><CardTitle>{t.yourData}</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">{t.name} *</Label>
-                  <Input
-                    id="name"
-                    value={customerInfo.name}
-                    onChange={(e) => setCustomerInfo({ ...customerInfo, name: e.target.value })}
-                    required
-                    data-testid="input-customer-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">{t.email} *</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={customerInfo.email}
-                    onChange={(e) => setCustomerInfo({ ...customerInfo, email: e.target.value })}
-                    required
-                    data-testid="input-customer-email"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">{t.phone}</Label>
-                  <Input
-                    id="phone"
-                    value={customerInfo.phone}
-                    onChange={(e) => setCustomerInfo({ ...customerInfo, phone: e.target.value })}
-                    data-testid="input-customer-phone"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="address">{t.address}</Label>
-                  <Input
-                    id="address"
-                    value={customerInfo.address}
-                    onChange={(e) => setCustomerInfo({ ...customerInfo, address: e.target.value })}
-                    data-testid="input-customer-address"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="city">{t.city}</Label>
-                    <Input
-                      id="city"
-                      value={customerInfo.city}
-                      onChange={(e) => setCustomerInfo({ ...customerInfo, city: e.target.value })}
-                      data-testid="input-customer-city"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="postalCode">{t.postalCode}</Label>
-                    <Input
-                      id="postalCode"
-                      value={customerInfo.postalCode}
-                      onChange={(e) => setCustomerInfo({ ...customerInfo, postalCode: e.target.value })}
-                      data-testid="input-customer-postal-code"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {!clientSecret && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Continuar para Pagamento</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Button
-                    onClick={handleCreateOrder}
-                    disabled={!customerInfo.name || !customerInfo.email || isCreatingOrder}
-                    className="w-full"
-                    size="lg"
-                    data-testid="button-continue-to-payment"
-                  >
-                    {isCreatingOrder ? (
+                {field("name", t.name, { autoComplete: "name", minLength: 2 })}
+                {field("email", t.email, { type: "email", autoComplete: "email" })}
+                {field("phone", t.phone, { type: "tel", autoComplete: "tel", required: false })}
+                {needsShipping && (
+                  <fieldset className="space-y-4">
+                    <legend className="pt-2 font-semibold">{t.delivery}</legend>
+                    {config && config.shippingRates.length === 0 ? <p role="alert" data-testid="text-no-countries">{t.noCountries}</p> : (
                       <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        A criar pedido...
+                        {field("street", t.street, { autoComplete: "street-address", minLength: 3 })}
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          {field("city", t.city, { autoComplete: "address-level2", minLength: 2 })}
+                          {field("postalCode", t.postalCode, { autoComplete: "postal-code", minLength: 3 })}
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="country">{t.country}</Label>
+                          <select id="country" required disabled={!!payment} value={info.country} onChange={set("country")} autoComplete="country" data-testid="select-country" className="h-10 w-full rounded-md border border-input bg-background px-3 text-foreground">
+                            <option value="">{t.chooseCountry}</option>
+                            {config?.shippingRates.map((r) => <option key={r.country} value={r.country}>{countryName(r.country, lang)}</option>)}
+                          </select>
+                        </div>
                       </>
-                    ) : (
-                      "Continuar para Pagamento"
                     )}
+                  </fieldset>
+                )}
+                {!payment && (
+                  <Button type="submit" size="lg" className="w-full" disabled={busy || isFetching || !quote || quote.total === null || !!quoteError} data-testid="button-continue-to-payment">
+                    {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {busy ? t.working : t.continueToPayment}
                   </Button>
-                </CardContent>
-              </Card>
-            )}
-
-            {clientSecret && stripePromise && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CreditCard className="h-5 w-5" />
-                    {t.paymentInfo}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Elements stripe={stripePromise} options={{ clientSecret }}>
-                    <CheckoutForm
-                      returnPath={routes.order(lang, orderId)}
-                      onSuccess={handlePaymentSuccess}
-                    />
-                  </Elements>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          <div>
-            <Card className="sticky top-24">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ShoppingCart className="h-5 w-5" />
-                    {t.cart}
-                  </div>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={clearCart}
-                    className="text-destructive hover:text-destructive"
-                    data-testid="button-clear-cart"
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    {t.clearCart}
-                  </Button>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {items.map((item) => (
-                  <div key={item.product.id} className="flex justify-between items-start" data-testid={`cart-item-${item.product.id}`}>
-                    <div className="flex-1">
-                      <p className="font-medium">{item.product.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Quantidade: {item.quantity}
-                      </p>
-                    </div>
-                    <p className="font-medium">
-                      €{((item.product.price * item.quantity) / 100).toFixed(2)}
-                    </p>
-                  </div>
-                ))}
-
-                <Separator />
-
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>{t.subtotal}</span>
-                    <span>€{(total / 100).toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-lg">
-                    <span>{t.total}</span>
-                    <span data-testid="text-total-amount">€{(total / 100).toFixed(2)}</span>
-                  </div>
-                </div>
+                )}
               </CardContent>
             </Card>
-          </div>
+          </form>
+
+          {payment && (
+            <Card data-testid="card-payment">
+              <CardHeader><CardTitle>{t.payment}</CardTitle></CardHeader>
+              <CardContent>
+                {getStripe() ? (
+                  <Elements stripe={getStripe()} options={{ clientSecret: payment.clientSecret, locale: lang, appearance: { theme: "night" } }}>
+                    <PaymentForm language={lang} returnPath={routes.order(lang, payment.orderId)} total={payment.total} />
+                  </Elements>
+                ) : <p role="alert">{t.errors.store_closed}</p>}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </div>

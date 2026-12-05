@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { formatEuros } from "@/lib/format";
+import { ErrorPage } from "@/components/PageState";
+import { ContentImage } from "@/components/ContentImage";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
 import { useCart } from "@/hooks/use-cart";
@@ -29,6 +32,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
       backToStore: "Voltar à Loja",
       addToCart: "Adicionar ao Carrinho",
       outOfStock: "Esgotado",
+      unavailable: "Indisponível",
       digital: "Digital",
       physical: "Físico",
       inStock: "Em stock",
@@ -49,6 +53,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
       backToStore: "Back to Store",
       addToCart: "Add to Cart",
       outOfStock: "Out of Stock",
+      unavailable: "Unavailable",
       digital: "Digital",
       physical: "Physical",
       inStock: "In stock",
@@ -69,6 +74,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
       backToStore: "Volver a la Tienda",
       addToCart: "Añadir al Carrito",
       outOfStock: "Agotado",
+      unavailable: "No disponible",
       digital: "Digital",
       physical: "Físico",
       inStock: "En stock",
@@ -89,6 +95,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
       backToStore: "Retour à la Boutique",
       addToCart: "Ajouter au Panier",
       outOfStock: "Épuisé",
+      unavailable: "Indisponible",
       digital: "Numérique",
       physical: "Physique",
       inStock: "En stock",
@@ -109,6 +116,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
       backToStore: "Zurück zum Shop",
       addToCart: "In den Warenkorb",
       outOfStock: "Ausverkauft",
+      unavailable: "Nicht verfügbar",
       digital: "Digital",
       physical: "Physisch",
       inStock: "Auf Lager",
@@ -129,7 +137,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
 
   const t = translations[language as keyof typeof translations] || translations.pt;
 
-  const { data: product, isLoading: productLoading } = useQuery<Product>({
+  const { data: product, isLoading: productLoading, isError, refetch } = useQuery<Product>({
     queryKey: ["/api/products", productId],
     enabled: !!productId,
   });
@@ -194,7 +202,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
 
   if (productLoading) {
     return (
-      <div className="min-h-screen bg-background py-16">
+      <div className="min-h-screen bg-background pb-16 pt-28">
         <div className="container mx-auto px-4">
           <div className="flex justify-center items-center min-h-[50vh]">
             <div className="text-muted-foreground">{t.loading}</div>
@@ -204,9 +212,11 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
     );
   }
 
+  if (isError) return <ErrorPage language={language} onRetry={refetch} />;
+
   if (!product) {
     return (
-      <div className="min-h-screen bg-background py-16">
+      <div className="min-h-screen bg-background pb-16 pt-28">
         <div className="container mx-auto px-4">
           <div className="max-w-2xl mx-auto text-center py-16">
             <Package className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
@@ -224,12 +234,13 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
     );
   }
 
-  const isOutOfStock = product.type === 'physical' && (product.stock ?? 0) === 0;
+  const isOutOfStock = (product as Product & { available?: boolean }).available === false;
   const isLowStock = product.type === 'physical' && (product.stock ?? 0) > 0 && (product.stock ?? 0) < 10;
-  const images = product.images || ['https://images.unsplash.com/photo-1619983081563-430f63602796?w=800&q=80'];
+  // Sem imagens, mostra-se o logótipo da banda.
+  const images: (string | null)[] = product.images?.length ? product.images : [null];
 
   return (
-    <div className="min-h-screen bg-background py-12">
+    <div className="min-h-screen bg-background pb-12 pt-24">
       <div className="container mx-auto px-4">
         <div className="mb-8">
           <Link href={routes.store(lang)}>
@@ -243,8 +254,9 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           <div>
             <div className="mb-4 relative bg-black rounded-md h-96">
-              <img
+              <ContentImage
                 src={images[selectedImageIndex]}
+                sizes="(min-width: 1024px) 50vw, 100vw"
                 alt={getProductName(product)}
                 className="w-full h-full object-contain"
                 data-testid="img-product-main"
@@ -270,8 +282,9 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
                     }`}
                     data-testid={`button-thumbnail-${index}`}
                   >
-                    <img
+                    <ContentImage
                       src={img}
+                      sizes="96px"
                       alt={`${getProductName(product)} ${index + 1}`}
                       className="w-full h-full object-contain"
                     />
@@ -297,7 +310,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
                 )}
               </div>
               <p className="text-5xl font-bold text-primary mb-6" data-testid="text-product-price">
-                €{(product.price / 100).toFixed(2)}
+                {formatEuros(product.price, normalizeLanguage(language))}
               </p>
             </div>
 
@@ -336,7 +349,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
               </Card>
             </div>
 
-            {product.type === 'digital' && product.downloadUrl && (
+            {product.type === 'digital' && !isOutOfStock && (
               <div className="mb-6">
                 <Card className="bg-primary/10 border-primary/20">
                   <CardContent className="pt-6">
@@ -357,7 +370,7 @@ export default function ProductDetail({ language = 'pt' }: ProductDetailProps) {
               data-testid="button-add-to-cart"
             >
               {isOutOfStock ? (
-                t.outOfStock
+                product.type === 'digital' ? t.unavailable : t.outOfStock
               ) : (
                 <>
                   <ShoppingCart className="mr-2 h-5 w-5" />

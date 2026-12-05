@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { ContentImage } from "@/components/ContentImage";
 import { Link } from "wouter";
 import { Calendar, ChevronDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import type { News, Event, Gallery } from "@shared/schema";
-import logoSnowman from "@assets/logo_snowman_transp_GRANDE_White_1760995391367.png";
+import type { News, Event, Gallery, Product } from "@shared/schema";
+import { formatEuros } from "@/lib/format";
+import logoSnowman from "@assets/logo-snowman-480.webp";
 import { SpotifyPlayer } from "@/components/SpotifyPlayer";
+import { useConsent } from "@/lib/consent";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useSEO } from "@/hooks/use-seo";
 import { normalizeLanguage, routes } from "@/lib/routes";
 
@@ -27,6 +31,9 @@ export default function Home({ language }: HomeProps) {
   const seo = seoByLang[language] || seoByLang.pt;
   useSEO({ title: seo.title, fullTitle: true, description: seo.description, url: routes.home(lang), lang: language });
   const { data: news } = useQuery<News[]>({ queryKey: ["/api/news"] });
+  const { data: biography } = useQuery<{ bandImage: string | null }>({ queryKey: ["/api/biography"] });
+  const consent = useConsent();
+  const reducedMotion = useReducedMotion();
   const { data: events } = useQuery<Event[]>({ queryKey: ["/api/events"] });
   const { data: gallery } = useQuery<Gallery[]>({ queryKey: ["/api/gallery"] });
 
@@ -43,6 +50,11 @@ export default function Home({ language }: HomeProps) {
     noNews: { pt: "Nenhuma notícia disponível", en: "No news available", fr: "Aucune actualité disponible", es: "No hay noticias disponibles", de: "Keine Nachrichten verfügbar" },
     noEvents: { pt: "Nenhum evento agendado", en: "No upcoming events", fr: "Aucun événement à venir", es: "No hay eventos próximos", de: "Keine bevorstehenden Veranstaltungen" },
     tickets: { pt: "Bilhetes", en: "Tickets", fr: "Billets", es: "Entradas", de: "Tickets" },
+    pastShows: { pt: "CONCERTOS ANTERIORES", en: "PAST SHOWS", fr: "CONCERTS PASSÉS", es: "CONCIERTOS ANTERIORES", de: "VERGANGENE KONZERTE" },
+    noUpcomingInvite: { pt: "Não há concertos marcados de momento. Queres levar os Snowman à tua cidade?", en: "No shows are scheduled right now. Want to bring Snowman to your city?", fr: "Aucun concert prévu pour le moment. Envie de faire venir Snowman dans votre ville ?", es: "No hay conciertos programados por ahora. ¿Quieres llevar a Snowman a tu ciudad?", de: "Derzeit sind keine Konzerte geplant. Möchten Sie Snowman in Ihre Stadt holen?" },
+    contactUs: { pt: "Fala connosco", en: "Get in touch", fr: "Contactez-nous", es: "Contáctanos", de: "Kontakt aufnehmen" },
+    music: { pt: "Música", en: "Music", fr: "Musique", es: "Música", de: "Musik" },
+    store: { pt: "LOJA", en: "STORE", fr: "BOUTIQUE", es: "TIENDA", de: "SHOP" },
     featured: { pt: "Destaque", en: "Featured", fr: "À la une", es: "Destacado", de: "Hervorgehoben" },
   };
 
@@ -51,6 +63,13 @@ export default function Home({ language }: HomeProps) {
   const featuredNews = news?.filter(n => n.featured === 1).slice(0, 1)[0];
   const recentNews = news?.filter(n => n.featured !== 1).slice(0, 3) || [];
   const upcomingEvents = events?.filter(e => new Date(e.eventDate) >= new Date()).slice(0, 3) || [];
+  const pastEvents = (events ?? []).filter(e => new Date(e.eventDate) < new Date())
+    .sort((a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()).slice(0, 3);
+  const shownEvents = upcomingEvents.length ? upcomingEvents : pastEvents;
+  const { data: products } = useQuery<(Product & { available?: boolean })[]>({ queryKey: ["/api/products"] });
+  const storeProducts = (products ?? []).filter(p => p.isActive === 1)
+    .sort((a, b) => Number(b.available !== false) - Number(a.available !== false) || b.featured - a.featured).slice(0, 3);
+  const productName = (p: Product) => (lang === "pt" ? null : { en: p.nameEn, fr: p.nameFr, es: p.nameEs, de: p.nameDe }[lang]) || p.name;
   const recentPhotos = gallery?.filter(g => g.type === 'photo').slice(0, 6) || [];
 
   return (
@@ -59,14 +78,21 @@ export default function Home({ language }: HomeProps) {
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
         {/* Background Video with Gradient Overlay */}
         <div className="absolute inset-0 z-0">
-          <iframe
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            style={{ width: '100vw', height: '100vh', transform: 'scale(1.5)' }}
-            src="https://www.youtube.com/embed/KFLrODgIx4k?autoplay=1&mute=1&loop=1&playlist=KFLrODgIx4k&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1"
-            title="Snowman Background Video"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
+          {/* Vídeo só com consentimento e sem pedido de menos movimento; senão, imagem parada. */}
+          {consent?.media && !reducedMotion ? (
+            <iframe
+              className="absolute inset-0 w-full h-full pointer-events-none"
+              style={{ width: '100vw', height: '100vh', transform: 'scale(1.5)' }}
+              src="https://www.youtube-nocookie.com/embed/KFLrODgIx4k?autoplay=1&mute=1&loop=1&playlist=KFLrODgIx4k&controls=0&rel=0&modestbranding=1&playsinline=1"
+              title="Snowman"
+              tabIndex={-1}
+              aria-hidden="true"
+              allow="autoplay; encrypted-media"
+              data-testid="hero-video"
+            />
+          ) : (
+            <ContentImage src={biography?.bandImage} sizes="100vw" loading="eager" fetchPriority="high" alt="" className="absolute inset-0 h-full w-full object-cover" data-testid="hero-image" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black z-10"></div>
         </div>
 
@@ -74,7 +100,10 @@ export default function Home({ language }: HomeProps) {
         <div className="relative z-20 text-center px-4 max-w-5xl mx-auto">
           <img 
             src={logoSnowman} 
-            alt="Snowman" 
+            alt="Snowman"
+            width={480}
+            height={480}
+            fetchPriority="high"
             className="h-48 md:h-80 lg:h-96 w-auto mx-auto mb-8"
             data-testid="img-hero-logo"
           />
@@ -87,20 +116,21 @@ export default function Home({ language }: HomeProps) {
             asChild
             data-testid="button-explore-music"
           >
-            <a href="#news">{translate(t.hero.cta)}</a>
+            <a href="#musica">{translate(t.hero.cta)}</a>
           </Button>
         </div>
 
         {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce [animation-iteration-count:3]">
           <ChevronDown className="h-8 w-8 text-gray-400" />
         </div>
       </section>
 
       {/* Spotify Player Section */}
-      <section className="py-12 px-4 bg-background/50">
+      <section id="musica" aria-labelledby="titulo-musica" className="scroll-mt-20 py-12 px-4 bg-background/50">
+        <h2 id="titulo-musica" className="sr-only">{translate(t.music)}</h2>
         <div className="max-w-3xl mx-auto">
-          <SpotifyPlayer />
+          <SpotifyPlayer language={lang} />
         </div>
       </section>
 
@@ -108,7 +138,7 @@ export default function Home({ language }: HomeProps) {
       <section id="news" className="py-24 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-12">
-            <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-latest-news">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight uppercase" data-testid="text-latest-news">
               {translate(t.latestNews)}
             </h2>
             <Link href={routes.news(lang)}>
@@ -127,8 +157,9 @@ export default function Home({ language }: HomeProps) {
                   <div className="grid md:grid-cols-2 gap-0">
                     <div className="aspect-video md:aspect-auto bg-gray-900">
                       {featuredNews.images[0] && (
-                        <img
+                        <ContentImage
                           src={featuredNews.images[0]}
+                          sizes="(min-width: 768px) 50vw, 100vw"
                           alt={({en: featuredNews.titleEn, fr: featuredNews.titleFr, es: featuredNews.titleEs, de: featuredNews.titleDe}[language]) || featuredNews.title}
                           className="w-full h-full object-cover"
                         />
@@ -155,12 +186,13 @@ export default function Home({ language }: HomeProps) {
               )}
 
               {/* Recent News Grid */}
-              {recentNews.map((item) => (
-                <Card key={item.id} className="overflow-hidden hover-elevate" data-testid={`card-news-${item.id}`}>
+              {recentNews.map((item, i) => (
+                <Card key={item.id} className={`overflow-hidden hover-elevate ${recentNews.length % 2 === 1 && i === recentNews.length - 1 ? "lg:col-span-2" : ""}`} data-testid={`card-news-${item.id}`}>
                   {item.images[0] && (
                     <div className="aspect-video bg-gray-900">
-                      <img
+                      <ContentImage
                         src={item.images[0]}
+                        sizes="(min-width: 1024px) 50vw, 100vw"
                         alt={({en: item.titleEn, fr: item.titleFr, es: item.titleEs, de: item.titleDe}[language]) || item.title}
                         className="w-full h-full object-cover"
                       />
@@ -194,8 +226,8 @@ export default function Home({ language }: HomeProps) {
       <section className="py-24 px-4 bg-card/50">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-12">
-            <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-upcoming-shows">
-              {translate(t.upcomingShows)}
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight uppercase" data-testid="text-upcoming-shows">
+              {translate(upcomingEvents.length ? t.upcomingShows : t.pastShows)}
             </h2>
             <Link href={routes.events(lang)}>
               <Button variant="ghost" className="group" data-testid="button-view-all-events">
@@ -205,9 +237,15 @@ export default function Home({ language }: HomeProps) {
             </Link>
           </div>
 
-          {upcomingEvents.length > 0 ? (
+          {upcomingEvents.length === 0 && (
+            <div className="mb-8 flex flex-col items-start gap-4 rounded-lg border border-primary/30 bg-primary/5 p-6 sm:flex-row sm:items-center sm:justify-between" data-testid="text-no-events">
+              <p className="text-lg">{translate(t.noUpcomingInvite)}</p>
+              <Button asChild><Link href={routes.contact(lang)}>{translate(t.contactUs)}</Link></Button>
+            </div>
+          )}
+          {shownEvents.length > 0 && (
             <div className="space-y-4">
-              {upcomingEvents.map((event) => (
+              {shownEvents.map((event) => (
                 <Card key={event.id} className="hover-elevate" data-testid={`card-event-${event.id}`}>
                   <div className="p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                     <div className="flex items-start gap-6">
@@ -229,7 +267,7 @@ export default function Home({ language }: HomeProps) {
                         </p>
                       </div>
                     </div>
-                    {event.ticketLink && (
+                    {event.ticketLink && new Date(event.eventDate) >= new Date() && (
                       <Button variant="outline" asChild data-testid={`button-tickets-${event.id}`}>
                         <a href={event.ticketLink} target="_blank" rel="noopener noreferrer">
                           {translate(t.tickets)}
@@ -240,19 +278,47 @@ export default function Home({ language }: HomeProps) {
                 </Card>
               ))}
             </div>
-          ) : (
-            <p className="text-center text-muted-foreground py-12" data-testid="text-no-events">
-              {translate(t.noEvents)}
-            </p>
           )}
         </div>
       </section>
+
+      {/* Loja */}
+      {storeProducts.length > 0 && (
+        <section className="py-24 px-4 bg-card/50" aria-labelledby="titulo-loja">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex items-center justify-between mb-12">
+              <h2 id="titulo-loja" className="text-3xl sm:text-4xl font-bold tracking-tight uppercase">{translate(t.store)}</h2>
+              <Button variant="ghost" className="group" asChild>
+                <Link href={routes.store(lang)} data-testid="button-view-store">
+                  {translate(t.viewAll)}
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+                </Link>
+              </Button>
+            </div>
+            <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {storeProducts.map((p) => (
+                <li key={p.id}>
+                  <Link href={routes.product(lang, p.id)} className="group block overflow-hidden rounded-lg border border-card-border bg-card transition-colors hover:border-primary/60" data-testid={`card-home-product-${p.id}`}>
+                    <div className="aspect-square bg-black">
+                      <ContentImage src={p.images?.[0]} alt={productName(p)} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
+                    </div>
+                    <div className="flex items-center justify-between gap-4 p-5">
+                      <span className="font-display font-semibold">{productName(p)}</span>
+                      <span className="shrink-0 font-semibold text-primary">{formatEuros(p.price, lang)}</span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* Gallery Preview Section */}
       <section className="py-24 px-4">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-12">
-            <h2 className="text-4xl font-bold tracking-tight uppercase" data-testid="text-gallery">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight uppercase" data-testid="text-gallery">
               {translate(t.gallery)}
             </h2>
             <Link href={routes.gallery(lang)}>
@@ -266,13 +332,14 @@ export default function Home({ language }: HomeProps) {
           {recentPhotos.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               {recentPhotos.map((photo) => (
-                <Link key={photo.id} href={routes.gallery(lang)}>
+                <Link key={photo.id} href={routes.gallery(lang)} aria-label={photo.caption || translate(t.gallery)}>
                   <div
                     className="aspect-square bg-gray-900 rounded-md overflow-hidden hover-elevate cursor-pointer"
                     data-testid={`img-gallery-preview-${photo.id}`}
                   >
-                    <img
+                    <ContentImage
                       src={photo.url}
+                      sizes="(min-width: 1024px) 17vw, 50vw"
                       alt={photo.caption || ''}
                       className="w-full h-full object-cover"
                     />
