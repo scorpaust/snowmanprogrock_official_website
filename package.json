@@ -17,7 +17,13 @@
     "media:import": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-media.mjs",
     "db:backup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-backup.mjs backup",
     "db:restore": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/db-backup.mjs restore",
-    "media:backup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/media-backup.mjs"
+    "media:backup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/media-backup.mjs",
+    "prod:db:migrate": "node --env-file=.env.production.local scripts/migrate.mjs",
+    "prod:db:import": "node --env-file=.env.production.local scripts/import-dump.mjs",
+    "prod:db:backup": "node --env-file=.env.production.local scripts/db-backup.mjs backup",
+    "prod:admin:set": "node --env-file=.env.production.local scripts/set-admin.mjs",
+    "prod:media:import": "node --env-file=.env.production.local scripts/import-media.mjs",
+    "prod:media:backup": "node --env-file=.env.production.local scripts/media-backup.mjs"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.3.0",

@@ -14,6 +14,19 @@ Como publicar, fazer cópias de segurança e recuperar o site da Snowman.
 
 O ficheiro `.env.local` diz a que base se ligam os comandos. Confirma sempre a linha `NEON_BRANCH=` antes de correr um comando que escreve na base.
 
+## Comandos de produção
+
+Os comandos que começam por `prod:` usam só o ficheiro `.env.production.local` (fora do Git), com a base `production` e o segredo do site verdadeiro. Os outros usam `.env.local`, que aponta para a base de teste.
+
+| Comando | O que faz |
+|---|---|
+| `npm run prod:db:migrate` | Prepara ou atualiza a estrutura da base de produção |
+| `npm run prod:db:import -- backup_base_dados.sql` | Primeira importação dos dados do Replit (só numa base vazia) |
+| `npm run prod:db:backup` | Cópia da base de produção |
+| `npm run prod:admin:set -- admin snowmanprogrock@gmail.com` | Palavra-passe do administrador de produção |
+| `npm run prod:media:import -- backups/media-manifest-producao.json media-replit https://snowmanprogrock.netlify.app` | Primeira importação dos ficheiros, com o vídeo comprimido |
+| `npm run prod:media:backup -- https://www.snowmanprogrock.com` | Cópia dos ficheiros de produção |
+
 ## Publicar uma versão nova
 
 1. Corre os testes: `npm run check`, `npm test`, `npm run build` e `npm run test:e2e`.
