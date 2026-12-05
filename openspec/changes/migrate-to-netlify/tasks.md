@@ -13,7 +13,8 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
 
 ## 2. Netlify e base de dados
 
-- [ ] 2.1 **[Tu]** Criar o projeto Neon (Postgres 16, Europa), com ramos de produção e de teste, e o projeto Netlify `snowmanprogrock`; confirmar limites. Verificar: `netlify status` mostra o projeto certo e cada contexto tem o seu `DATABASE_URL`
+- [x] 2.1 **[Tu]** Criar o projeto Neon (Postgres 16, Europa), com ramos de produção e de teste, e o projeto Netlify `snowmanprogrock`; confirmar limites. Verificar: `netlify status` mostra o projeto certo e cada contexto tem o seu `DATABASE_URL`
+  - Resultado (5 dez 2026): Neon square-art-26875909 (Postgres 18, Londres) com ramos production e teste; Netlify snowmanprogrock no plano grátis antigo; DATABASE_URL próprio em produção e nos contextos de teste. Postgres 18 em vez de 16: importação e testes passaram.
 - [x] 2.2 Criar `netlify.toml`, função Express, redirecionamentos, cabeçalhos e JSON 404. Verificar: testes cobrem página direta, rota de API inexistente e corpo original do webhook
 - [x] 2.3 Separar rotas por tema, passar para `bcryptjs` e retirar arranque por servidor fixo. Verificar: testes das rotas existentes passam e a falta de Stripe não afeta notícias
 - [x] 2.4 Ligar `pg` à base por `DATABASE_URL` e criar migrações e comando que as aplica. Verificar: base vazia fica pronta e coincide com o esquema
@@ -83,7 +84,8 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
 - [x] 9.2 Medir acessibilidade e velocidade. Verificar: axe sem erros graves e metas Lighthouse da spec cumpridas
   - Resultado (5 dez 2026): acessibilidade 100 nas três páginas; velocidade início 85 (mediana de 84, 88, 85), galeria 89, loja 87. Lighthouse 12 em telemóvel com --throttling.cpuSlowdownMultiplier=1, porque este PC tem benchmarkIndex 218. Repetir com o PageSpeed Insights depois de publicar.
 - [x] 9.3 **[Tu]** Rever o site na pré-visualização e aprovar aspeto e conteúdo. Verificar: aprovação por escrito
-- [ ] 9.4 **[Tu]** Autorizar produção; fazer cópia, publicar, importar e criar administrador. Verificar: contagens, ficheiros e testes principais passam em `netlify.app`
+- [x] 9.4 **[Tu]** Autorizar produção; fazer cópia, publicar, importar e criar administrador. Verificar: contagens, ficheiros e testes principais passam em `netlify.app`
+  - Resultado (5 dez 2026): publicado em snowmanprogrock.netlify.app; base com 6 migrações e as contagens da spec; 31 ficheiros conferidos (29 públicos iguais, 2 pagos escondidos); administrador criado pelo responsável; loja fechada.
 - [x] 9.5 Escrever guia de cópias, recuperação e publicação e testar uma recuperação. Verificar: contagens iguais numa base nova
   - Resultado (5 dez 2026): guia em docs/operacao.md; cópia da base de teste reposta num ramo Neon novo com as mesmas contagens nas 19 tabelas; cópia dos 32 ficheiros (136 MB) conferida.
 
