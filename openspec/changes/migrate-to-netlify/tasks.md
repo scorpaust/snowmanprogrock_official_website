@@ -105,6 +105,7 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
 - [ ] 10.6 **[Tu]** Autorizar a abertura da loja e uma compra real pequena com reembolso. Verificar: valor cobrado igual ao mostrado e reembolso visível no Stripe
   - 5/12/2026: loja aberta; a compra real com reembolso fica para o responsável fazer mais tarde
 - [ ] 10.7 **[Tu]** Após 7 dias sem problemas, guardar cópia final e decidir cancelar o Replit. Verificar: cópia abre fora do Replit
+  - 5/12/2026: nada existe só no Replit (base importada e reposição testada; os 31 ficheiros usados estão em media-replit e no Netlify; produtos digitais sem ficheiros no Replit). Falta copiar media-replit, backup_base_dados.sql e backups para fora do PC
 
 ## Workflow follow-up
 
