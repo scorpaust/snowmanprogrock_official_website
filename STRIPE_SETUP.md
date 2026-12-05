@@ -1,6 +1,6 @@
 # Configurar os pagamentos
 
-A loja fica fechada até tudo isto estar feito. O catálogo continua visível.
+A loja abriu no site verdadeiro a 5 de dezembro de 2026. O catálogo fica sempre visível. A compra só funciona quando tudo o que está abaixo estiver certo.
 
 ## Variáveis
 
@@ -13,22 +13,44 @@ A loja fica fechada até tudo isto estar feito. O catálogo continua visível.
 | `LEGAL_APPROVED` | `true` só depois de aprovares a privacidade e as condições de venda |
 | `APP_ENV` | `production` só no site verdadeiro. Sem isto, chaves reais são recusadas |
 
-Nas páginas de teste do Netlify, usa só chaves de teste (`sk_test_...` e `pk_test_...`). Se as duas chaves forem de modos diferentes, a loja fica fechada.
+- Nas páginas de teste usa só chaves do sandbox do Stripe (`sk_test_...` ou `rk..._test_...`, e `pk_test_...`).
+- Se as chaves pública e secreta forem de modos diferentes, a loja fica fechada.
 
-## Passos
+Para fechar a loja depressa, põe `STORE_ENABLED=false` no contexto `production` do Netlify e publica outra vez.
 
-1. No Stripe, ativa Cartão, MB WAY e Multibanco em **Settings > Payment methods**.
-2. Em **Developers > Webhooks**, cria um endereço: `https://<site>/api/stripe-webhook`.
+## Gravar as chaves no Netlify
+
+As chaves nunca passam pelo chat nem pelo Git.
+
+1. Preenche um destes ficheiros, que ficam fora do Git:
+   - `.env.stripe-teste.local`, com as chaves do sandbox e o segredo do webhook de teste;
+   - `.env.stripe-producao.local`, com as chaves reais e o segredo do webhook do site verdadeiro.
+2. Corre `npm run stripe:env -- teste` ou `npm run stripe:env -- producao`. O comando confere o formato e grava sem mostrar os valores. Em `teste` também abre a loja nas páginas de teste. Em `producao` não mexe em `STORE_ENABLED` nem em `LEGAL_APPROVED`.
+3. Publica outra vez para as chaves entrarem em vigor.
+
+Depois de gravadas, podes apagar o ficheiro de produção ou guardá-lo num sítio seguro.
+
+## Passos no Stripe
+
+Faz estes passos duas vezes: no sandbox (clica no nome da conta e escolhe **Switch to sandbox**) e na conta normal.
+
+1. Ativa Cartão, MB WAY e Multibanco em **Settings > Payment methods**.
+2. Em **Developers > Webhooks**, cria um destino:
+   - sandbox: `https://loja-teste--snowmanprogrock.netlify.app/api/stripe-webhook`, ou o endereço da página de teste que usares;
+   - conta normal: `https://www.snowmanprogrock.com/api/stripe-webhook`.
 3. Escolhe estes avisos:
    - `payment_intent.succeeded`
    - `payment_intent.payment_failed`
    - `payment_intent.processing`
    - `payment_intent.requires_action`
    - `payment_intent.canceled`
-4. Copia o segredo do webhook para `STRIPE_WEBHOOK_SECRET`.
+4. Copia o segredo do webhook (`whsec_...`) para o ficheiro certo e corre `npm run stripe:env`.
 5. No painel do site, em **Encomendas**, define os portes por país.
-6. Faz compras de teste com cartão, MB WAY e Multibanco.
-7. Só depois põe `STORE_ENABLED=true` no site verdadeiro.
+6. Faz compras de teste na página de teste, com cartão, MB WAY e Multibanco:
+   - `4242 4242 4242 4242`: pagamento aceite;
+   - `4000 0000 0000 9995`: cartão recusado;
+   - `4000 0027 6000 3184`: pede confirmação do banco.
+7. Só depois põe `STORE_ENABLED=true` no site verdadeiro, e faz uma compra real pequena com reembolso.
 
 ## Como funciona
 

@@ -7,12 +7,39 @@ Como publicar, fazer cópias de segurança e recuperar o site da Snowman.
 | O quê | Onde |
 |---|---|
 | Site e API | Netlify, projeto `snowmanprogrock` |
-| Base de dados | Neon, projeto `square-art-26875909`: ramo `production` (site verdadeiro) e `teste` |
+| Base de dados | Neon, projeto `square-art-26875909`: ramo `production` (site verdadeiro) e `teste` (o `teste` expira a 11/12/2026; prolonga-o ou recria-o na Neon) |
 | Fotos, vídeos e músicas | Netlify Blobs: armazém `media` (site verdadeiro) e `media-preview` (testes) |
-| Pagamentos | Stripe |
-| Domínio e email | Registo atual do domínio (DNS em `registrar-servers.com`) |
+| Pagamentos | Stripe: conta normal no site verdadeiro, sandbox nas páginas de teste |
+| Domínio | Namecheap (DNS em `registrar-servers.com`) |
+| Email | Reencaminhamento da Namecheap: `info@snowmanprogrock.com` vai para o Gmail da banda |
 
-O ficheiro `.env.local` diz a que base se ligam os comandos. Confirma sempre a linha `NEON_BRANCH=` antes de correr um comando que escreve na base.
+## Domínio
+
+- O endereço principal é `https://www.snowmanprogrock.com`.
+- `snowmanprogrock.com` e os endereços `http://` redirecionam para ele.
+- `snowmanprogrock.netlify.app` também abre o site, mas os motores de busca só indexam o `www`.
+- Registos DNS na Namecheap:
+  - `A` em `@` → `75.2.60.5`
+  - `CNAME` em `www` → `snowmanprogrock.netlify.app`
+- Os registos `MX` e `TXT` (SPF) servem o email. Não os mudes.
+- O certificado HTTPS é da Let's Encrypt, e o Netlify renova-o sozinho.
+- Para criar outro endereço de email, vai à Namecheap: **Domain List → Manage → Redirect Email**. Em **Alias** escreve só a parte antes do `@`.
+
+## Configurações no Netlify
+
+Cada configuração tem um valor para o site verdadeiro (`production`) e outro para as páginas de teste (`deploy-preview` e `branch-deploy`).
+
+| Nome | Site verdadeiro | Páginas de teste |
+|---|---|---|
+| `DATABASE_URL` | ramo `production` | ramo `teste` |
+| `SESSION_SECRET` | próprio | próprio |
+| `APP_ENV` | `production` | não existe |
+| `MEDIA_STORE` | `media` | não existe (usa `media-preview`) |
+| `SITE_URL` | `https://www.snowmanprogrock.com` | não existe |
+| Chaves do Stripe | reais (`sk_live_`, `pk_live_`) | de sandbox (`sk_test_`, `pk_test_`) |
+| `STORE_ENABLED`, `LEGAL_APPROVED` | `true` desde 5/12/2026 | `true` |
+
+Uma configuração alterada só entra em vigor na publicação seguinte.
 
 ## Comandos de produção
 
@@ -21,18 +48,20 @@ Os comandos que começam por `prod:` usam só o ficheiro `.env.production.local`
 | Comando | O que faz |
 |---|---|
 | `npm run prod:db:migrate` | Prepara ou atualiza a estrutura da base de produção |
-| `npm run prod:db:import -- backup_base_dados.sql` | Primeira importação dos dados do Replit (só numa base vazia) |
 | `npm run prod:db:backup` | Cópia da base de produção |
 | `npm run prod:admin:set -- admin snowmanprogrock@gmail.com` | Palavra-passe do administrador de produção |
-| `npm run prod:media:import -- backups/media-manifest-producao.json media-replit https://snowmanprogrock.netlify.app` | Primeira importação dos ficheiros, com o vídeo comprimido |
 | `npm run prod:media:backup -- https://www.snowmanprogrock.com` | Cópia dos ficheiros de produção |
+| `npm run prod:db:import -- backup_base_dados.sql` | Só na primeira vez: dados do Replit numa base vazia |
+| `npm run prod:media:import -- backups/media-manifest-producao.json media-replit https://www.snowmanprogrock.com` | Só na primeira vez: ficheiros do Replit |
 
 ## Publicar uma versão nova
 
 1. Corre os testes: `npm run check`, `npm test`, `npm run build` e `npm run test:e2e`.
-2. Faz uma cópia da base (secção seguinte).
-3. Se houver migrações novas em `database/migrations`, aplica-as à base de produção com `npm run db:migrate`.
-4. Publica primeiro numa página de teste: `netlify deploy --build --context deploy-preview --alias teste` (usa a base de teste e as chaves de teste do Stripe).
+2. Faz uma cópia da base: `npm run prod:db:backup`.
+3. Se houver migrações novas em `database/migrations`, aplica-as:
+   - primeiro na base de teste, com `npm run db:migrate`;
+   - depois na de produção, com `npm run prod:db:migrate`.
+4. Publica primeiro numa página de teste: `netlify deploy --build --context deploy-preview --alias teste`. Fica em `https://teste--snowmanprogrock.netlify.app`, com a base de teste e o Stripe em sandbox. Sem `--context deploy-preview`, a página fica sem base de dados.
 5. Confere a página de teste. Depois publica: `netlify deploy --build --prod`.
 
 Para voltar atrás, abre o Netlify, escolhe uma publicação anterior em **Deploys** e carrega em **Publish deploy**.
@@ -43,20 +72,16 @@ A Neon grátis só deixa voltar 6 horas atrás. Faz cópias tuas, pelo menos uma
 
 ### Base de dados
 
-Com o `.env.local` a apontar para a base certa:
-
 ```
-npm run db:backup
+npm run prod:db:backup
 ```
 
-Fica um ficheiro em `backups/db-<data>.json.gz`. Guarda-o fora do computador, num disco externo ou noutro sítio privado: tem dados de clientes.
+Fica um ficheiro em `backups/db-<data>.json.gz`. Guarda-o fora do computador, num disco externo ou noutro sítio privado: tem dados de clientes. `npm run db:backup` faz o mesmo para a base de teste.
 
 ### Fotos, vídeos e músicas
 
-Precisa do `SESSION_SECRET` desse site no `.env.local`:
-
 ```
-npm run media:backup -- https://www.snowmanprogrock.com
+npm run prod:media:backup -- https://www.snowmanprogrock.com
 ```
 
 Os ficheiros ficam em `backups/media/`. Da segunda vez, só descarrega o que mudou.
@@ -87,7 +112,7 @@ Os ficheiros de `backups/media/` voltam ao site com o mesmo endereço através d
 
 | Tarefa | Comando |
 |---|---|
-| Criar ou reativar um administrador | `npm run admin:set -- <utilizador> <email>` |
+| Criar ou reativar um administrador | `npm run admin:set -- <utilizador> <email>` (teste) ou `npm run prod:admin:set -- <utilizador> <email>` |
 | Devolver stock de compras por pagar (corre sozinho de 15 em 15 minutos) | `npm run orders:release` |
 
 As palavras-passe nunca ficam no código nem em ficheiros.
@@ -95,3 +120,11 @@ As palavras-passe nunca ficam no código nem em ficheiros.
 ## Pagamentos
 
 Ver [STRIPE_SETUP.md](../STRIPE_SETUP.md).
+
+## Dados antigos do Replit
+
+O Replit já não é usado. Tudo o que lá estava foi trazido para cá:
+- a base, a partir de `backup_base_dados.sql`;
+- os 31 ficheiros usados, a partir de `media-replit/`.
+
+Guarda estes dois e a pasta `backups/` num disco externo ou na cloud.
