@@ -18,10 +18,22 @@ export class ShopError extends Error {
   }
 }
 
+// Modo de uma chave do Stripe: "test", "live" ou null se não for uma chave conhecida.
+const keyMode = (key: string, kinds: string) => new RegExp(`^(${kinds})_(test|live)_`).exec(key)?.[2] ?? null;
+
+// Chave pública para o browser, lida no servidor: assim uma publicação nunca leva a chave de outro modo.
+// Só existe quando é do mesmo modo que a chave secreta.
+export function stripePublicKey(): string | null {
+  const pub = process.env.STRIPE_PUBLIC_KEY ?? "";
+  const mode = keyMode(pub, "pk");
+  return mode && mode === keyMode(process.env.STRIPE_SECRET_KEY ?? "", "sk|rk") ? pub : null;
+}
+
 // A compra só abre quando o responsável a ativa e o Stripe está completo.
 export function isStoreOpen(): boolean {
   const key = process.env.STRIPE_SECRET_KEY ?? "";
   if (process.env.STORE_ENABLED !== "true" || !key || !process.env.STRIPE_WEBHOOK_SECRET) return false;
+  if (!stripePublicKey()) return false;
   // Os textos legais têm de estar aprovados pelo responsável.
   if (process.env.LEGAL_APPROVED !== "true") return false;
   // Dinheiro real só no site verdadeiro, nunca numa página de teste.

@@ -7,13 +7,13 @@ A loja fica fechada até tudo isto estar feito. O catálogo continua visível.
 | Nome | Para que serve |
 |---|---|
 | `STRIPE_SECRET_KEY` | Chave secreta do Stripe. Nunca vai para o Git |
-| `VITE_STRIPE_PUBLIC_KEY` | Chave pública, usada na página de pagamento |
+| `STRIPE_PUBLIC_KEY` | Chave pública (`pk_...`), do mesmo modo que a secreta. O servidor entrega-a à página de pagamento |
 | `STRIPE_WEBHOOK_SECRET` | Confirma que os avisos vêm mesmo do Stripe |
 | `STORE_ENABLED` | `true` abre a compra. Qualquer outro valor fecha-a |
 | `LEGAL_APPROVED` | `true` só depois de aprovares a privacidade e as condições de venda |
 | `APP_ENV` | `production` só no site verdadeiro. Sem isto, chaves reais são recusadas |
 
-Nas páginas de teste do Netlify, usa só chaves de teste (`sk_test_...`).
+Nas páginas de teste do Netlify, usa só chaves de teste (`sk_test_...` e `pk_test_...`). Se as duas chaves forem de modos diferentes, a loja fica fechada.
 
 ## Passos
 

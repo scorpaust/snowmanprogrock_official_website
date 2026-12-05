@@ -40,7 +40,8 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
 - [x] 4.5 Importar os ficheiros descarregados e marcar os pagos como privados. Verificar: 31 somas iguais, imagens e vídeos abrem e ficheiros pagos dão 404 ao público
 - [x] 4.6 Criar componente de imagem adaptada com imagem própria de reserva. Verificar: nenhuma página usa Unsplash nem descarrega originais como miniatura
 - [x] 4.7 Comprimir vídeos no envio (no browser, WebCodecs) e criar miniaturas a partir do vídeo. Verificar: vídeo real de 47,9 MB passa a 10,7 MB com o índice no início; teste de miniatura e de conversão no browser
-- [ ] 4.8 **[Tu]** Na publicação, usar a versão comprimida do vídeo do ensaio e a sua miniatura (preparadas em media-otimizado/). Verificar: o vídeo na galeria abre e avança sem travar
+- [x] 4.8 **[Tu]** Na publicação, usar a versão comprimida do vídeo do ensaio e a sua miniatura (preparadas em media-otimizado/). Verificar: o vídeo na galeria abre e avança sem travar
+  - 5/12/2026: miniatura gerada no painel de produção; o vídeo abre e avança sem travar
 
 ## 5. Loja e downloads
 

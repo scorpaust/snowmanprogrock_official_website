@@ -15,10 +15,9 @@ import { checkoutText, countryName, formatEuros } from "@/lib/checkout-text";
 import { ApiError, apiRequest } from "@/lib/queryClient";
 import { normalizeLanguage, routes, type Language } from "@/lib/routes";
 
-const stripeKey = import.meta.env.VITE_STRIPE_PUBLIC_KEY;
 let stripePromise: ReturnType<typeof loadStripe> | null = null;
-// O Stripe só é carregado quando o cliente chega ao pagamento.
-const getStripe = () => (stripePromise ??= stripeKey ? loadStripe(stripeKey) : null);
+// O Stripe só é carregado quando o cliente chega ao pagamento, com a chave que o servidor indica.
+const getStripe = (key?: string) => (stripePromise ??= key ? loadStripe(key) : null);
 
 const ATTEMPT_KEY = "snowman_checkout_attempt";
 export const PENDING_ORDER_KEY = "snowman_checkout_order";
@@ -36,7 +35,7 @@ function attemptKey(payload: string): string {
   return key;
 }
 
-type Config = { open: boolean; shippingRates: { country: string; amount: number }[] };
+type Config = { open: boolean; stripeKey?: string; shippingRates: { country: string; amount: number }[] };
 type Quote = { lines: { productId: string; price: number; total: number }[]; subtotal: number; shipping: number | null; total: number | null; needsShipping: boolean };
 
 function PaymentForm({ language, returnPath, total }: { language: Language; returnPath: string; total: number }) {
@@ -237,8 +236,8 @@ export default function Checkout({ language = "pt" }: { language?: string }) {
             <Card data-testid="card-payment">
               <CardHeader><CardTitle>{t.payment}</CardTitle></CardHeader>
               <CardContent>
-                {getStripe() ? (
-                  <Elements stripe={getStripe()} options={{ clientSecret: payment.clientSecret, locale: lang, appearance: { theme: "night" } }}>
+                {getStripe(config?.stripeKey) ? (
+                  <Elements stripe={getStripe(config?.stripeKey)} options={{ clientSecret: payment.clientSecret, locale: lang, appearance: { theme: "night" } }}>
                     <PaymentForm language={lang} returnPath={routes.order(lang, payment.orderId)} total={payment.total} />
                   </Elements>
                 ) : <p role="alert">{t.errors.store_closed}</p>}

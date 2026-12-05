@@ -5,7 +5,7 @@ import { z } from "zod";
 import { shippingRates, type Order } from "@shared/schema";
 import { isActiveAdmin, requireAdmin, requireAuth } from "../auth";
 import { db } from "../db";
-import { applyStripeEvent, changeStatus, checkout, checkoutSchema, isStoreOpen, priceCart, publicOrder, quoteSchema, ShopError } from "../shop";
+import { applyStripeEvent, changeStatus, checkout, checkoutSchema, isStoreOpen, priceCart, publicOrder, quoteSchema, ShopError, stripePublicKey } from "../shop";
 import { storage } from "../storage";
 import { getStripe } from "../stripe";
 
@@ -35,7 +35,8 @@ export function registerOrdersRoutes(app: Express) {
   const listRates = () => db.select().from(shippingRates).orderBy(asc(shippingRates.country));
 
   app.get("/api/shop/config", safe(async (_req, res) => {
-    res.json({ open: isStoreOpen(), shippingRates: await listRates() });
+    const open = isStoreOpen();
+    res.json({ open, shippingRates: await listRates(), ...(open ? { stripeKey: stripePublicKey() } : {}) });
   }));
 
   // Preços de agora, para o cliente ver mudanças antes de pagar.

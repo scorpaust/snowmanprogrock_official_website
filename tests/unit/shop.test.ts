@@ -56,6 +56,7 @@ beforeEach(async () => {
   vi.stubEnv("STORE_ENABLED", "true");
   vi.stubEnv("LEGAL_APPROVED", "true");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+  vi.stubEnv("STRIPE_PUBLIC_KEY", "pk_test_x");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_x");
   await pg.exec(`delete from order_items; delete from orders; delete from products; delete from categories; delete from shipping_rates; delete from stripe_events;
     insert into categories (id, name, slug) values ('c','C','c');
@@ -347,7 +348,17 @@ it("sem textos legais aprovados a compra fica fechada", () => {
 
 it("uma chave real só funciona no site verdadeiro", () => {
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_x");
+  vi.stubEnv("STRIPE_PUBLIC_KEY", "pk_live_x");
   expect(shop.isStoreOpen()).toBe(false);
   vi.stubEnv("APP_ENV", "production");
   expect(shop.isStoreOpen()).toBe(true);
+});
+
+it("a chave pública vem do servidor e tem de ser do mesmo modo que a secreta", async () => {
+  expect((await request(app).get("/api/shop/config")).body).toMatchObject({ open: true, stripeKey: "pk_test_x" });
+  vi.stubEnv("STRIPE_PUBLIC_KEY", "pk_live_x");
+  expect(shop.isStoreOpen()).toBe(false);
+  expect((await request(app).get("/api/shop/config")).body.stripeKey).toBeUndefined();
+  vi.stubEnv("STRIPE_PUBLIC_KEY", "");
+  expect(shop.isStoreOpen()).toBe(false);
 });
