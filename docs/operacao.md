@@ -32,7 +32,7 @@ Os comandos que começam por `prod:` usam só o ficheiro `.env.production.local`
 1. Corre os testes: `npm run check`, `npm test`, `npm run build` e `npm run test:e2e`.
 2. Faz uma cópia da base (secção seguinte).
 3. Se houver migrações novas em `database/migrations`, aplica-as à base de produção com `npm run db:migrate`.
-4. Publica primeiro numa página de teste: `netlify deploy --build --alias teste`.
+4. Publica primeiro numa página de teste: `netlify deploy --build --context deploy-preview --alias teste` (usa a base de teste e as chaves de teste do Stripe).
 5. Confere a página de teste. Depois publica: `netlify deploy --build --prod`.
 
 Para voltar atrás, abre o Netlify, escolhe uma publicação anterior em **Deploys** e carrega em **Publish deploy**.
