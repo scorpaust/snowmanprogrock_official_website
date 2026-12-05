@@ -98,7 +98,8 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
   - 5/12/2026: A 75.2.60.5, CNAME www → snowmanprogrock.netlify.app; certificado Let's Encrypt até 5/3/2027; www principal, http e domínio sem www com 301 para https://www; MX (5) e SPF iguais
 - [x] 10.3 Testar site e email do domínio. Verificar: páginas, painel e receção de um email de teste
   - 5/12/2026: páginas, painel, API, ficheiros, sitemap e 404 verificados em https://www; reencaminhamento info@ criado na Namecheap e email de teste recebido
-- [ ] 10.4 **[Tu]** Preencher portes, enviar ficheiros digitais e aprovar textos legais. Verificar: cada produto vendável passa as validações do painel
+- [x] 10.4 **[Tu]** Preencher portes, enviar ficheiros digitais e aprovar textos legais. Verificar: cada produto vendável passa as validações do painel
+  - 5/12/2026: portes PT, ES, FR, DE e UK definidos; textos legais aprovados pelo responsável; LEGAL_APPROVED=true. Chaves reais e webhook só em production; loja aberta com cópia da base feita antes
 - [x] 10.5 **[Tu]** Configurar chaves e webhook Stripe e testar cartão, MB WAY e Multibanco em modo de teste. Verificar: encomenda, stock e download corretos
   - 5/12/2026: sandbox Stripe na página loja-teste (base teste): 4 encomendas pagas (29,96 €), nenhuma a rever; avisos succeeded e requires_action (MB WAY/Multibanco) recebidos; download gerado
 - [ ] 10.6 **[Tu]** Autorizar a abertura da loja e uma compra real pequena com reembolso. Verificar: valor cobrado igual ao mostrado e reembolso visível no Stripe
