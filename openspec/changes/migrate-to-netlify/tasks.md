@@ -91,9 +91,12 @@ Legenda: **[Tu]** precisa das tuas contas ou da tua decisão.
 
 ## 10. Ligar o domínio e abrir a loja
 
-- [ ] 10.1 **[Tu]** Anotar todos os registos DNS e baixar o TTL. Verificar: cópia inclui A, CNAME, MX e TXT
-- [ ] 10.2 **[Tu]** Juntar o domínio ao Netlify e mudar só `www` e o domínio sem `www`, pelos valores que o Netlify indicar. Verificar: HTTPS, redirecionamentos e MX/TXT inalterados
+- [x] 10.1 **[Tu]** Anotar todos os registos DNS e baixar o TTL. Verificar: cópia inclui A, CNAME, MX e TXT
+  - Registos anotados antes da mudança; replit-verify removido
+- [x] 10.2 **[Tu]** Juntar o domínio ao Netlify e mudar só `www` e o domínio sem `www`, pelos valores que o Netlify indicar. Verificar: HTTPS, redirecionamentos e MX/TXT inalterados
+  - 5/12/2026: A 75.2.60.5, CNAME www → snowmanprogrock.netlify.app; certificado Let's Encrypt até 5/3/2027; www principal, http e domínio sem www com 301 para https://www; MX (5) e SPF iguais
 - [ ] 10.3 Testar site e email do domínio. Verificar: páginas, painel e receção de um email de teste
+  - 5/12/2026: páginas, painel, API, ficheiros, sitemap e 404 verificados em https://www; falta confirmar a receção de um email de teste
 - [ ] 10.4 **[Tu]** Preencher portes, enviar ficheiros digitais e aprovar textos legais. Verificar: cada produto vendável passa as validações do painel
 - [ ] 10.5 **[Tu]** Configurar chaves e webhook Stripe e testar cartão, MB WAY e Multibanco em modo de teste. Verificar: encomenda, stock e download corretos
 - [ ] 10.6 **[Tu]** Autorizar a abertura da loja e uma compra real pequena com reembolso. Verificar: valor cobrado igual ao mostrado e reembolso visível no Stripe
