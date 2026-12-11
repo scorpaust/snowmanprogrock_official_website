@@ -4,9 +4,10 @@ import request from "supertest";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 const PART = 4 * 1024 * 1024;
-const PASS = "uma-frase-bem-longa";
+const PASS = TEST_PASSWORD;
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 let app: any, pg: PGlite, ana: any, rui: any, chefe: any, album: Buffer, path: string;
 const blobs = new Map<string, ArrayBuffer>();

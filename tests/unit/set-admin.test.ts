@@ -4,11 +4,12 @@ import type { PGlite } from "@electric-sql/pglite";
 // @ts-expect-error script sem tipos
 import { setAdmin } from "../../scripts/set-admin.mjs";
 import { createMigratedDb } from "../helpers/migrated-db";
+import { TEST_PASSWORD } from "../helpers/password";
 
 let db: PGlite;
 beforeEach(async () => { db = await createMigratedDb(); });
 afterEach(() => db.close());
-const admin = { username: "ana", email: "ana@exemplo.pt", password: "uma-frase-bem-longa" };
+const admin = { username: "ana", email: "ana@exemplo.pt", password: TEST_PASSWORD };
 
 it("cria a conta e a palavra-passe funciona", async () => {
   expect(await setAdmin(db, admin)).toBe("criado");

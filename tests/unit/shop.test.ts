@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 const FILE = "/objects/uploads/8344da15-7b32-4694-9517-0c241d0870e1";
 const address = { street: "Rua A, 1", city: "Lisboa", postalCode: "1000-001", country: "PT" };
@@ -36,12 +37,12 @@ beforeAll(async () => {
   vi.doMock("../../server/stripe", () => ({ getStripe: () => fake }));
   ({ app, pg } = await createTestApp());
   shop = await import("../../server/shop");
-  const hash = await bcrypt.hash("uma-frase-bem-longa", 4);
+  const hash = await bcrypt.hash(TEST_PASSWORD, 4);
   await pg.query("insert into users (username, email, password, role, is_active) values ('chefe','x@b.pt',$1,'admin',1)", [hash]);
   for (const n of ["ana", "rui"]) await pg.query("insert into user_profiles (id, email, password, name) values ($1,$2,$3,'Cliente')", [n, `${n}@b.pt`, hash]);
   const enter = async (path: string, body: object) => {
     const agent = request.agent(app);
-    expect((await agent.post(path).send({ ...body, password: "uma-frase-bem-longa" })).status).toBe(200);
+    expect((await agent.post(path).send({ ...body, password: TEST_PASSWORD })).status).toBe(200);
     return agent;
   };
   ana = await enter("/api/customer/login", { email: "ana@b.pt" });

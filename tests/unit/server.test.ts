@@ -6,6 +6,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { parse } from "node:url";
 import { readFileSync } from "node:fs";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 let app: any, pg: PGlite, createApp: any;
 beforeAll(async () => { ({ app, pg, createApp } = await createTestApp()); }, 120000);
@@ -99,9 +100,9 @@ it("a conta importada não entra; a conta nova entra", async () => {
   await pg.query("insert into users (id, username, email, password, role, is_active) values ('velho','admin','a@b.pt','!','admin',0)");
   const old = ["snowman", "2024"].join("");
   expect((await request(app).post("/api/auth/login").send({ username: "admin", password: old })).status).toBe(401);
-  await pg.query("insert into users (username, email, password, role, is_active) values ('nova','n@b.pt',$1,'admin',1)", [await bcrypt.hash("uma-frase-bem-longa", 4)]);
+  await pg.query("insert into users (username, email, password, role, is_active) values ('nova','n@b.pt',$1,'admin',1)", [await bcrypt.hash(TEST_PASSWORD, 4)]);
   const agent = request.agent(app);
-  expect((await agent.post("/api/auth/login").send({ username: "nova", password: "uma-frase-bem-longa" })).status).toBe(200);
+  expect((await agent.post("/api/auth/login").send({ username: "nova", password: TEST_PASSWORD })).status).toBe(200);
   expect((await agent.get("/api/admin/stats")).status).toBe(200);
   expect((await request(app).post("/api/auth/setup").send({ username: "x", password: "y", email: "z@z.pt" })).status).toBe(404);
 });

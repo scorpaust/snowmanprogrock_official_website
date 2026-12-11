@@ -3,9 +3,10 @@ import request from "supertest";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 let app: any, pg: PGlite;
-const PASS = "uma-frase-bem-longa";
+const PASS = TEST_PASSWORD;
 let hash: string;
 
 beforeEach(async () => {

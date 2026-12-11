@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 const PHOTO = (n: number) => `/objects/uploads/00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let app: any, pg: PGlite, chefe: any;
@@ -11,10 +12,10 @@ let setShareAiClient: typeof import("../../server/share-ai").setShareAiClient;
 beforeAll(async () => {
   ({ app, pg } = await createTestApp());
   ({ setShareAiClient } = await import("../../server/share-ai"));
-  const hash = await bcrypt.hash("uma-frase-bem-longa", 4);
+  const hash = await bcrypt.hash(TEST_PASSWORD, 4);
   await pg.query("insert into users (username, email, password, role, is_active) values ('chefe','c@b.pt',$1,'admin',1)", [hash]);
   chefe = request.agent(app);
-  expect((await chefe.post("/api/auth/login").send({ username: "chefe", password: "uma-frase-bem-longa" })).status).toBe(200);
+  expect((await chefe.post("/api/auth/login").send({ username: "chefe", password: TEST_PASSWORD })).status).toBe(200);
 }, 120000);
 afterAll(() => pg.close());
 beforeEach(async () => {

@@ -4,9 +4,10 @@ import request from "supertest";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
 import { createTestApp } from "../helpers/app";
+import { TEST_PASSWORD } from "../helpers/password";
 
 const PART = 4 * 1024 * 1024;
-const PASS = "uma-frase-bem-longa";
+const PASS = TEST_PASSWORD;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom")]);
 const MP3 = Buffer.from("ID3\x04\x00");

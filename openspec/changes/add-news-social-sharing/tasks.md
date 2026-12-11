@@ -17,7 +17,8 @@ Legenda: **[Tu]** precisa das tuas contas ou de uma decisão tua.
 - [x] 2.3 Guardar a impressão digital do título e do conteúdo em `share_copy.source`, e gerar só quando mudam. Verificar: teste em que mudar só as imagens não pede nada à IA
 - [x] 2.4 Criar o comando `npm run share:generate` (e `prod:share:generate`) para as notícias sem textos, um idioma de cada vez, com resumo no fim. Verificar: em PGlite com o cliente simulado, as notícias antigas ficam preenchidas e as que já tinham textos não mudam
   - Verificado com PGlite e IA simulada. Corrida real adiada: o ramo Neon teste expirou a 11/12/2026
-- [ ] 2.5 **[Tu]** Criar a chave da API da Anthropic (`ant auth login` ou chave na Claude Console) e gravá-la no Netlify (`production`, `deploy-preview` e `branch-deploy`), sem a mostrar. Verificar: a página de teste gera os textos de uma notícia real
+- [x] 2.5 **[Tu]** Criar a chave da API da Anthropic (`ant auth login` ou chave na Claude Console) e gravá-la no Netlify (`production`, `deploy-preview` e `branch-deploy`), sem a mostrar. Verificar: a página de teste gera os textos de uma notícia real
+  - Chave gravada no Netlify (production, deploy-preview, branch-deploy) e lida localmente de .env.anthropic.local
 
 ## 3. Partilha no site público
 
@@ -37,7 +38,8 @@ Legenda: **[Tu]** precisa das tuas contas ou de uma decisão tua.
 - [x] 5.1 Em `NewsManagement`, depois de gravar com título ou conteúdo alterados, gerar os 5 idiomas (2 de cada vez) com progresso, e avisar quando foram usados os textos de recurso. Verificar: teste Playwright com a API simulada mostra o progresso e o aviso
 - [x] 5.2 Criar a secção "Kit de partilha": separadores por idioma, texto editável por rede com contador (vermelho acima do limite, sem gravar), botões de copiar e de gerar de novo, e descarga das 3 imagens. Verificar: testes Playwright cobrem a edição gravada, o bloqueio acima do limite, a cópia e a descarga
 - [x] 5.3 No formulário da notícia, permitir marcar uma foto como imagem de partilha. No kit: "Descarregar carrossel" (.zip com `fflate`, até 10 imagens numeradas), "Partilhar o vídeo" quando há vídeo, e no separador Instagram o aviso sobre publicar o vídeo como Reel. Verificar: testes Playwright cobrem a foto escolhida refletida na pré-visualização do kit, o .zip com 10 ficheiros numa notícia com 12 fotos, e o aviso visível só com vídeo
-- [ ] 5.4 Documentar o kit, a imagem de partilha, o carrossel, os Reels e o comando `share:generate` no `README.md` e no `docs/operacao.md`. Verificar: os comandos documentados correm como estão escritos
+- [x] 5.4 Documentar o kit, a imagem de partilha, o carrossel, os Reels e o comando `share:generate` no `README.md` e no `docs/operacao.md`. Verificar: os comandos documentados correm como estão escritos
+  - share:generate corrido na base de teste com IA: 3 notícias, 15 idiomas gerados, 0 de recurso (2,5 min)
   - Comandos documentados; a corrida real de share:generate espera pelo novo ramo Neon de teste
 
 ## 6. Verificação final
