@@ -69,7 +69,7 @@ it("o aviso do Stripe chega com o corpo original, mesmo em base64", async () => 
 });
 
 it("as páginas diretas vão para o site e a API não", () => {
-  const toml = readFileSync("netlify.toml", "utf8");
+  const toml = readFileSync("netlify.toml", "utf8").replace(/\r\n/g, "\n");
   const order = [...toml.matchAll(/from = "(.+)"\n\s+to = "(.+)"/g)].map((m) => m.slice(1, 3).join(" -> "));
   expect(order).toEqual([
     "/sitemap.xml -> /.netlify/functions/api/sitemap.xml",

@@ -38,6 +38,7 @@ Cada configuração tem um valor para o site verdadeiro (`production`) e outro p
 | `SITE_URL` | `https://www.snowmanprogrock.com` | não existe |
 | Chaves do Stripe | reais (`sk_live_`, `pk_live_`) | de sandbox (`sk_test_`, `pk_test_`) |
 | `STORE_ENABLED`, `LEGAL_APPROVED` | `true` desde 5/12/2026 | `true` |
+| `ANTHROPIC_API_KEY` | chave da API da Anthropic (textos de partilha) | a mesma chave |
 
 Uma configuração alterada só entra em vigor na publicação seguinte.
 
@@ -51,6 +52,7 @@ Os comandos que começam por `prod:` usam só o ficheiro `.env.production.local`
 | `npm run prod:db:backup` | Cópia da base de produção |
 | `npm run prod:admin:set -- admin snowmanprogrock@gmail.com` | Palavra-passe do administrador de produção |
 | `npm run prod:media:backup -- https://www.snowmanprogrock.com` | Cópia dos ficheiros de produção |
+| `npm run prod:share:generate` | Gera os textos de partilha das notícias que ainda não os têm |
 | `npm run prod:db:import -- backup_base_dados.sql` | Só na primeira vez: dados do Replit numa base vazia |
 | `npm run prod:media:import -- backups/media-manifest-producao.json media-replit https://www.snowmanprogrock.com` | Só na primeira vez: ficheiros do Replit |
 
@@ -120,6 +122,50 @@ As palavras-passe nunca ficam no código nem em ficheiros.
 ## Pagamentos
 
 Ver [STRIPE_SETUP.md](../STRIPE_SETUP.md).
+
+## Partilha das notícias nas redes sociais
+
+Cada notícia tem botões para Facebook, X, LinkedIn e Instagram, e um **kit de partilha** no painel. Para o abrir, vai a **Notícias** e carrega no ícone de partilha da notícia.
+
+### Textos
+
+- Ao gravar uma notícia nova, ou ao mudar um título ou um conteúdo, o painel pede à IA (Claude) os textos para as 4 redes, nos 5 idiomas. Faz um idioma de cada vez e mostra o progresso. Se só mudarem as imagens, não gera nada.
+- No kit podes:
+  - mudar cada texto, as hashtags e a pré-visualização do link (título e resumo);
+  - copiar o texto de cada rede;
+  - carregar em **Gerar de novo** num idioma.
+- O contador fica vermelho quando o texto passa o limite da rede, e o painel não grava até caber. Os limites são: X 280 (contando os links), Facebook e LinkedIn 1300, Instagram 2200 e 15 hashtags.
+- Os textos que editas à mão ficam marcados como **Editado à mão** e mantêm-se quando os textos são gerados de novo.
+- Se a IA falhar, ou se a chave `ANTHROPIC_API_KEY` não estiver no Netlify, ficam textos simples, feitos a partir do título e do início da notícia. O painel avisa quando isso acontece.
+- Cada administrador pode gerar até 30 textos por hora.
+- Para preencher de uma vez as notícias antigas: `npm run prod:share:generate`. Só gera os idiomas que ainda não têm textos da IA, e nunca mexe nos editados à mão.
+
+### Imagens
+
+- **Imagem de partilha:** no formulário da notícia, carrega no ícone de partilha de uma foto para a escolher. Sem escolha usa-se a primeira foto. Se a notícia só tiver vídeo, usa-se a miniatura do YouTube com o símbolo ▶. Sem fotos nem vídeo, usa-se a foto da banda.
+- O kit descarrega a imagem com o título e o logótipo em três formatos:
+  - 1200×630 para links;
+  - 1080×1350 para o feed do Instagram;
+  - 1080×1920 para as histórias.
+- **Descarregar carrossel (.zip):** até 10 fotos da notícia em 1080×1350, a começar pela imagem de partilha. Publica-as juntas no Instagram.
+
+### Vídeos
+
+- Numa notícia com vídeo do YouTube, o site e o kit têm **Partilhar o vídeo**. O Facebook, o X e o LinkedIn mostram o vídeo a tocar, e o link da notícia vai no texto.
+- No Instagram, publica o vídeo como **Reel** a partir do ficheiro original. O site não descarrega vídeos do YouTube. O texto do Instagram já convida a ver o vídeo pelo link da bio.
+
+## Pré-visualização nas redes sociais
+
+Quando alguém partilha uma notícia, o Facebook, o LinkedIn e o X mostram um título, um resumo e uma imagem. Os três vêm dos textos de partilha da notícia e da imagem de partilha.
+
+O Facebook e o LinkedIn guardam essa pré-visualização durante vários dias. Se mudares o título, os textos ou a imagem de uma notícia já partilhada, pede-lhes que a leiam de novo:
+
+- **Facebook:** abre https://developers.facebook.com/tools/debug/, cola o endereço da notícia (por exemplo `https://www.snowmanprogrock.com/noticias/<id>`) e carrega em **Debug**. Depois carrega em **Scrape Again**. Repete para cada idioma que uses, com `?lang=en`, `?lang=es` e assim por diante no fim do endereço.
+- **LinkedIn:** abre https://www.linkedin.com/post-inspector/, cola o endereço e carrega em **Inspect**. A leitura nova fica guardada para as partilhas seguintes.
+
+O X lê a página de novo sozinho, ao fim de alguns dias.
+
+Nos dois depuradores, confirma que o título, o resumo e a imagem 1200×630 são os da notícia.
 
 ## Dados antigos do Replit
 

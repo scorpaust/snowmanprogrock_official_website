@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Newspaper, Play } from "lucide-react";
 import type { News } from "@shared/schema";
 import { useSEO } from "@/hooks/use-seo";
+import { ShareBar } from "@/components/ShareBar";
 import { normalizeLanguage, routes } from "@/lib/routes";
 
 interface NewsProps {
@@ -115,6 +116,7 @@ export default function NewsPage({ language }: NewsProps) {
                       {translate(t.readMore)}
                     </Button>
                   </Link>
+                  <ShareBar news={item} lang={lang} compact className="mt-4" />
                 </div>
               </Card>
             ))}

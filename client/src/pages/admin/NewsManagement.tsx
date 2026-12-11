@@ -46,7 +46,8 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Newspaper, Plus, Pencil, Trash2, Star, Upload, X, Image, Video, Link2 } from "lucide-react";
+import { Newspaper, Plus, Pencil, Trash2, Star, Upload, X, Image, Video, Link2, Share2 } from "lucide-react";
+import { ShareKit } from "./ShareKit";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ObjectUploader, type UploadResult } from "@/components/ObjectUploader";
 import type { News, InsertNews } from "@shared/schema";
@@ -107,6 +108,9 @@ const newsFormSchema = insertNewsSchema.extend({
 
 type NewsForm = z.infer<typeof newsFormSchema>;
 
+// Os textos de partilha só são gerados quando um título ou um conteúdo muda.
+const TEXT_FIELDS = ["title", "titleEn", "titleFr", "titleEs", "titleDe", "content", "contentEn", "contentFr", "contentEs", "contentDe"] as const;
+
 export default function NewsManagement() {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -115,6 +119,7 @@ export default function NewsManagement() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [videoUrlInput, setVideoUrlInput] = useState("");
   const [videoUrlError, setVideoUrlError] = useState("");
+  const [kit, setKit] = useState<{ id: string; generate: boolean } | null>(null);
 
   const { data: newsList, isLoading } = useQuery<News[]>({
     queryKey: ["/api/news"],
@@ -136,6 +141,7 @@ export default function NewsManagement() {
       images: [],
       videoUrls: [],
       featured: 0,
+      shareImage: null,
     },
   });
 
@@ -156,8 +162,9 @@ export default function NewsManagement() {
       if (!response.ok) throw new Error("Failed to create news");
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (created: News) => {
       queryClient.invalidateQueries({ queryKey: ["/api/news"] });
+      setKit({ id: created.id, generate: true });
       toast({
         title: "Notícia criada",
         description: "A notícia foi criada com sucesso.",
@@ -175,7 +182,7 @@ export default function NewsManagement() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<NewsForm> }) => {
+    mutationFn: async ({ id, data }: { id: string; data: Partial<NewsForm>; textChanged: boolean }) => {
       const payload = {
         ...data,
         titleEn: data.titleEn || undefined,
@@ -191,8 +198,9 @@ export default function NewsManagement() {
       if (!response.ok) throw new Error("Failed to update news");
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (updated: News, { textChanged }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/news"] });
+      if (textChanged) setKit({ id: updated.id, generate: true });
       toast({
         title: "Notícia atualizada",
         description: "A notícia foi atualizada com sucesso.",
@@ -251,6 +259,7 @@ export default function NewsManagement() {
       images: [],
       videoUrls: [],
       featured: 0,
+      shareImage: null,
     });
     setIsDialogOpen(true);
   };
@@ -273,6 +282,7 @@ export default function NewsManagement() {
       images: news.images || [],
       videoUrls: news.videoUrls || [],
       featured: news.featured,
+      shareImage: news.shareImage ?? null,
     });
     setIsDialogOpen(true);
   };
@@ -284,7 +294,8 @@ export default function NewsManagement() {
 
   const onSubmit = (data: NewsForm) => {
     if (selectedNews) {
-      updateMutation.mutate({ id: selectedNews.id, data });
+      const textChanged = TEXT_FIELDS.some((k) => (data[k] || "") !== (selectedNews[k] || ""));
+      updateMutation.mutate({ id: selectedNews.id, data, textChanged });
     } else {
       createMutation.mutate(data);
     }
@@ -330,6 +341,7 @@ export default function NewsManagement() {
 
   const removeImage = (index: number) => {
     const currentImages = form.getValues("images") || [];
+    if (form.getValues("shareImage") === currentImages[index]) form.setValue("shareImage", null);
     form.setValue("images", currentImages.filter((_, i) => i !== index));
   };
 
@@ -500,6 +512,16 @@ export default function NewsManagement() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            onClick={() => setKit({ id: news.id, generate: false })}
+                            aria-label="Kit de partilha"
+                            title="Kit de partilha"
+                            data-testid={`button-share-kit-${news.id}`}
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleEdit(news)}
                             data-testid={`button-edit-${news.id}`}
                           >
@@ -528,6 +550,13 @@ export default function NewsManagement() {
             </Table>
           </CardContent>
         </Card>
+
+        <ShareKit
+          news={newsList?.find((n) => n.id === kit?.id) ?? null}
+          open={!!kit && !!newsList?.some((n) => n.id === kit.id)}
+          generate={kit?.generate ?? false}
+          onOpenChange={(o) => !o && setKit(null)}
+        />
 
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -565,6 +594,17 @@ export default function NewsManagement() {
                                 {index === 0 && (
                                   <span className="absolute bottom-1 left-1 bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5 rounded">Principal</span>
                                 )}
+                                <button
+                                  type="button"
+                                  onClick={() => form.setValue("shareImage", form.watch("shareImage") === img ? null : img, { shouldDirty: true })}
+                                  aria-pressed={form.watch("shareImage") === img}
+                                  aria-label={`Usar a imagem ${index + 1} na partilha`}
+                                  title="Imagem de partilha nas redes"
+                                  className={`absolute top-1 left-1 rounded-full p-1 text-[10px] ${form.watch("shareImage") === img ? "bg-purple-600 text-white" : "bg-black/60 text-white opacity-70 hover:opacity-100"}`}
+                                  data-testid={`button-share-image-${index}`}
+                                >
+                                  <Share2 className="h-3 w-3" />
+                                </button>
                               </div>
                             ))}
                           </div>
@@ -582,7 +622,7 @@ export default function NewsManagement() {
                           Carregar Imagens
                         </ObjectUploader>
                       </div>
-                      <FormDescription>Pode selecionar até 10 imagens de uma vez. A primeira será a imagem principal da notícia.</FormDescription>
+                      <FormDescription>Pode selecionar até 10 imagens de uma vez. A primeira será a imagem principal da notícia. Carregue no ícone de partilha para escolher a imagem que aparece nas redes sociais (por omissão, a primeira).</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

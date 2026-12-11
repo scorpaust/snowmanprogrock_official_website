@@ -1,6 +1,7 @@
 // Escreve título, descrição, imagem e endereço principal no HTML antes de sair do servidor.
 // Usado pela Edge Function: as redes sociais não correm JavaScript.
 import { recognizePublicPath, type Language, type PublicRouteKey } from "./routes.ts";
+import { shareImageFor } from "../../../shared/share-media.ts";
 
 export type PageMeta = { title: string; description: string; image: string; url: string; lang: Language; type: string; status: number };
 
@@ -40,24 +41,51 @@ const pick = (item: Item, field: string, lang: Language) => {
 };
 const short = (text: string) => (text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text);
 
-export async function resolveMeta(path: string, site: string, fetchItem: Fetch): Promise<PageMeta> {
+// Imagem de partilha em 1200×630, pela Image CDN quando é uma foto do site ou uma miniatura do YouTube.
+function previewImage(site: string, src: string): string {
+  if (src.startsWith("/objects/") || src.startsWith("https://i.ytimg.com/")) {
+    return `${site}/.netlify/images?url=${encodeURIComponent(src)}&w=1200&h=630&fit=cover&fm=jpg`;
+  }
+  return src.startsWith("/") ? `${site}${src}` : src;
+}
+
+// `search` é a parte "?..." do endereço: `lang` escolhe o idioma quando o caminho serve vários (por exemplo /noticias).
+export async function resolveMeta(path: string, site: string, fetchItem: Fetch, search = ""): Promise<PageMeta> {
   const match = recognizePublicPath(path);
-  // O mesmo endereço pode servir dois idiomas (por exemplo /banda): fica o português.
-  const lang: Language = match?.languages.includes("pt") ? "pt" : (match?.languages[0] ?? "pt");
+  const asked = new URLSearchParams(search).get("lang") as Language | null;
+  // O mesmo endereço pode servir dois idiomas (por exemplo /banda): sem indicação, fica o português.
+  const lang: Language = asked && match?.languages.includes(asked)
+    ? asked
+    : match?.languages.includes("pt") ? "pt" : (match?.languages[0] ?? "pt");
   const base = { ...DEFAULT[lang], image: `${site}/social-preview.jpg`, url: `${site}${path}`, lang, type: "website", status: 200 };
   if (!match) return { ...base, title: `${NOT_FOUND[lang]} | ${SITE}`, status: 404 };
-  if (match.key === "newsDetail" || match.key === "product") {
-    const item = await fetchItem(match.key === "newsDetail" ? `/api/news/${match.params.id}` : `/api/products/${match.params.id}`);
+  if (match.key === "newsDetail") {
+    const item = await fetchItem(`/api/news/${match.params.id}`);
     if (!item) return { ...base, title: `${NOT_FOUND[lang]} | ${SITE}`, status: 404 };
-    const title = pick(item, match.key === "newsDetail" ? "title" : "name", lang);
-    const text = pick(item, match.key === "newsDetail" ? "content" : "description", lang);
+    // Título e resumo preparados para as redes, quando existem.
+    const prepared = (item.shareCopy as Record<string, { meta?: { title?: string; description?: string } }> | undefined)?.[lang]?.meta;
+    const title = prepared?.title || pick(item, "title", lang);
+    const text = prepared?.description || pick(item, "content", lang);
+    return {
+      ...base,
+      title: `${title} | ${SITE}`,
+      description: short(text.replace(/\s+/g, " ").trim()) || base.description,
+      image: previewImage(site, shareImageFor(item as Parameters<typeof shareImageFor>[0]).url),
+      type: "article",
+    };
+  }
+  if (match.key === "product") {
+    const item = await fetchItem(`/api/products/${match.params.id}`);
+    if (!item) return { ...base, title: `${NOT_FOUND[lang]} | ${SITE}`, status: 404 };
+    const title = pick(item, "name", lang);
+    const text = pick(item, "description", lang);
     const image = (item.images as string[] | undefined)?.[0];
     return {
       ...base,
       title: `${title} | ${SITE}`,
       description: short(text.replace(/\s+/g, " ").trim()) || base.description,
       image: image ? (image.startsWith("/objects/") ? `${site}/.netlify/images?url=${encodeURIComponent(image)}&w=1200&fm=jpg` : image) : base.image,
-      type: match.key === "newsDetail" ? "article" : "product",
+      type: "product",
     };
   }
   const page = PAGE_TITLES[match.key]?.[lang];

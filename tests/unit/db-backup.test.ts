@@ -18,7 +18,7 @@ afterEach(async () => { await a.close(); await b.close(); });
 it("a cópia repõe tudo igual numa base nova, incluindo datas, listas e números grandes", async () => {
   await a.exec(`insert into categories (id, name, slug) values ('c','C','c');
     insert into products (id, name, description, price, type, category_id, stock, images) values ('p','CD "x"','linha 1\nlinha 2',1299,'physical','c',3,'{/objects/uploads/a,/objects/uploads/b}');
-    insert into news (id, title, content, published_at) values ('n','Olá','c','2025-08-22 20:00:00');
+    insert into news (id, title, content, published_at, share_copy, share_image) values ('n','Olá','c','2025-08-22 20:00:00','{"pt":{"x":{"text":"Olá «aspas» 🎸","hashtags":["#Snowman"],"edited":true}}}','/objects/uploads/a');
     insert into shipping_rates values ('PT', 400);
     insert into media_files (id, kind, owner_type, size, parts, visibility, status) values ('00000000-0000-4000-8000-000000000001','video','import',5000000000,1193,'public','ready');`);
   const copy = decode(encode(await backup(a)));

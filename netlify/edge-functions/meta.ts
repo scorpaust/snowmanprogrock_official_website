@@ -12,7 +12,7 @@ export default async (request: Request, context: Context) => {
     const meta = await resolveMeta(url.pathname, site, async (path) => {
       const res = await fetch(new URL(path, url.origin), { headers: { accept: "application/json" } });
       return res.ok ? res.json() : null;
-    });
+    }, url.search);
     const key = recognizePublicPath(url.pathname)?.key;
     let html = renderMeta(await response.text(), meta, !!key && PRIVATE_KEYS.includes(key));
     // Página inicial: o browser começa logo a buscar a foto de fundo (os mesmos tamanhos que a página pede).

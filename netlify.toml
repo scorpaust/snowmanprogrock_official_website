@@ -46,3 +46,7 @@
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# A Image CDN pode servir as miniaturas do YouTube (imagens de partilha de notícias com vídeo).
+[images]
+  remote_images = ["https://i\\.ytimg\\.com/vi/.*"]

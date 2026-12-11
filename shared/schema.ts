@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, bigint, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, bigint, primaryKey, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import type { ShareCopy } from "./share";
 
 // Users table (for backoffice authentication)
 export const users = pgTable("users", {
@@ -52,6 +53,10 @@ export const news = pgTable("news", {
   videoUrls: text("video_urls").array().notNull().default(sql`ARRAY[]::text[]`),
   publishedAt: timestamp("published_at").notNull().defaultNow(),
   featured: integer("featured").notNull().default(0), // 1 for featured, 0 for regular
+  // Textos de partilha por idioma e rede (ver shared/share.ts) e a foto escolhida para a partilha.
+  shareCopy: jsonb("share_copy").$type<ShareCopy>(),
+  shareCopyUpdatedAt: timestamp("share_copy_updated_at"),
+  shareImage: text("share_image"),
 });
 
 // Events/Eventos table
@@ -341,7 +346,9 @@ export const insertCommentSchema = createInsertSchema(comments).omit({ id: true,
 });
 export const updateCommentSchema = insertCommentSchema.partial().strict();
 const youtubeUrlPattern = /^(https?:\/\/)?(www\.)?(youtube\.com\/(watch\?v=|embed\/|shorts\/)|youtu\.be\/).+$/;
-export const insertNewsSchema = createInsertSchema(news).omit({ id: true, publishedAt: true }).extend({
+// Os textos de partilha só mudam pelas rotas próprias (/api/admin/news/:id/share-copy).
+export const insertNewsSchema = createInsertSchema(news).omit({ id: true, publishedAt: true, shareCopy: true, shareCopyUpdatedAt: true }).extend({
+  shareImage: z.string().regex(/^\/objects\/uploads\/[0-9a-f-]{36}$|^https:\/\//).nullable().optional(),
   content: z.string().max(800, "O conteúdo deve ter no máximo 800 caracteres"),
   contentEn: z.string().max(800, "Content must be 800 characters or less").optional(),
   contentFr: z.string().max(800, "Le contenu doit contenir 800 caractères maximum").optional(),

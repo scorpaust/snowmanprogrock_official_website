@@ -6,7 +6,8 @@ import { expect, test } from "@playwright/test";
 test.use({ serviceWorkers: "allow" });
 
 // A versão antiga, do Replit, guardava tudo, incluindo a API.
-const OLD_SW = execSync("git show HEAD:public/sw.js").toString();
+// O ficheiro saiu do repositório na migração (fa1b2be): lê-se do commit anterior.
+const OLD_SW = execSync("git show fa1b2be~1:public/sw.js").toString();
 
 test("passa da versão antiga para a nova sem ciclo de recarregamentos e sem guardar a API", async ({ page }) => {
   let serveOld = true;

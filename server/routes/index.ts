@@ -9,6 +9,7 @@ import { registerCustomersRoutes } from "./customers";
 import { registerDownloadsRoutes } from "./downloads";
 import { registerOrdersRoutes } from "./orders";
 import { registerSitemapRoutes } from "./sitemap";
+import { registerShareRoutes } from "./share";
 
 export function registerRoutes(app: Express) {
   registerAuthRoutes(app);
@@ -21,4 +22,5 @@ export function registerRoutes(app: Express) {
   registerDownloadsRoutes(app);
   registerOrdersRoutes(app);
   registerSitemapRoutes(app);
+  registerShareRoutes(app);
 }

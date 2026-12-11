@@ -28,12 +28,13 @@ O site saiu do Replit em dezembro de 2026. O plano dessa mudança está em `open
 | `npm run db:backup` / `npm run db:restore -- <ficheiro>` | Cópia da base de dados e recuperação |
 | `npm run media:backup -- <site>` | Cópia de todos os ficheiros de um site |
 | `npm run stripe:env -- teste` ou `producao` | Grava as chaves do Stripe no Netlify sem as mostrar |
+| `npm run share:generate` | Gera os textos de partilha das notícias que ainda não os têm (base de teste) |
 
 Os comandos que começam por `prod:` atuam no site verdadeiro. Estão explicados em [docs/operacao.md](docs/operacao.md).
 
 ## Documentação
 
-- [docs/operacao.md](docs/operacao.md): publicar, cópias de segurança, recuperação, domínio e email
+- [docs/operacao.md](docs/operacao.md): publicar, cópias de segurança, recuperação, domínio, email e partilha nas redes sociais
 - [STRIPE_SETUP.md](STRIPE_SETUP.md): pagamentos e loja
 - [docs/alertas-de-seguranca.md](docs/alertas-de-seguranca.md): alertas de segurança aceites
 

@@ -9,6 +9,14 @@ const pt = {
     language: "Idioma",
   },
   footer: { tagline: "Rock progressivo de Portugal", follow: "Segue-nos", listen: "Ouve em", rights: "Todos os direitos reservados", legal: "Informação legal" },
+  share: {
+    title: "Partilhar", on: (n: string) => `Partilhar no ${n}`, onVideo: (n: string) => `Partilhar o vídeo no ${n}`, video: "Partilhar o vídeo",
+    copyLink: "Copiar endereço", linkCopied: "Endereço copiado.", native: "Mais opções de partilha",
+    textCopied: "Texto copiado. Cola-o na publicação.", copyFailed: "Não foi possível copiar. Copia este texto:",
+    preparing: "A preparar a imagem…", instagramMobile: "Escolhe o Instagram no menu. O texto já está copiado.",
+    instagramDesktop: "Imagem descarregada e texto copiado. Publica pela app do Instagram.",
+    instagramOne: "Só foi possível enviar uma imagem. As restantes estão no site.", failed: "Não foi possível partilhar.",
+  },
   state: {
     loading: "A carregar", error: "Não foi possível carregar.", retry: "Tentar de novo",
     notFound: "Página não encontrada", notFoundHint: "O endereço pode estar errado, ou a página já não existe.", goHome: "Ir para o início",
@@ -25,6 +33,14 @@ const en: UiText = {
     language: "Language",
   },
   footer: { tagline: "Progressive rock from Portugal", follow: "Follow us", listen: "Listen on", rights: "All rights reserved", legal: "Legal information" },
+  share: {
+    title: "Share", on: (n) => `Share on ${n}`, onVideo: (n) => `Share the video on ${n}`, video: "Share the video",
+    copyLink: "Copy link", linkCopied: "Link copied.", native: "More sharing options",
+    textCopied: "Text copied. Paste it into your post.", copyFailed: "Could not copy. Copy this text:",
+    preparing: "Preparing the image…", instagramMobile: "Choose Instagram in the menu. The text is already copied.",
+    instagramDesktop: "Image downloaded and text copied. Post it from the Instagram app.",
+    instagramOne: "Only one image could be sent. The others are on the website.", failed: "Could not share.",
+  },
   state: {
     loading: "Loading", error: "Could not load.", retry: "Try again",
     notFound: "Page not found", notFoundHint: "The address may be wrong, or the page no longer exists.", goHome: "Go to the home page",
@@ -39,6 +55,14 @@ const fr: UiText = {
     language: "Langue",
   },
   footer: { tagline: "Rock progressif du Portugal", follow: "Suivez-nous", listen: "Écoutez sur", rights: "Tous droits réservés", legal: "Informations légales" },
+  share: {
+    title: "Partager", on: (n) => `Partager sur ${n}`, onVideo: (n) => `Partager la vidéo sur ${n}`, video: "Partager la vidéo",
+    copyLink: "Copier le lien", linkCopied: "Lien copié.", native: "Plus d'options de partage",
+    textCopied: "Texte copié. Collez-le dans votre publication.", copyFailed: "Impossible de copier. Copiez ce texte :",
+    preparing: "Préparation de l'image…", instagramMobile: "Choisissez Instagram dans le menu. Le texte est déjà copié.",
+    instagramDesktop: "Image téléchargée et texte copié. Publiez depuis l'application Instagram.",
+    instagramOne: "Une seule image a pu être envoyée. Les autres sont sur le site.", failed: "Impossible de partager.",
+  },
   state: {
     loading: "Chargement", error: "Impossible de charger.", retry: "Réessayer",
     notFound: "Page introuvable", notFoundHint: "L'adresse est peut-être erronée, ou la page n'existe plus.", goHome: "Aller à l'accueil",
@@ -53,6 +77,14 @@ const es: UiText = {
     language: "Idioma",
   },
   footer: { tagline: "Rock progresivo de Portugal", follow: "Síguenos", listen: "Escucha en", rights: "Todos los derechos reservados", legal: "Información legal" },
+  share: {
+    title: "Compartir", on: (n) => `Compartir en ${n}`, onVideo: (n) => `Compartir el vídeo en ${n}`, video: "Compartir el vídeo",
+    copyLink: "Copiar enlace", linkCopied: "Enlace copiado.", native: "Más opciones para compartir",
+    textCopied: "Texto copiado. Pégalo en la publicación.", copyFailed: "No se pudo copiar. Copia este texto:",
+    preparing: "Preparando la imagen…", instagramMobile: "Elige Instagram en el menú. El texto ya está copiado.",
+    instagramDesktop: "Imagen descargada y texto copiado. Publícala desde la app de Instagram.",
+    instagramOne: "Solo se pudo enviar una imagen. Las demás están en la web.", failed: "No se pudo compartir.",
+  },
   state: {
     loading: "Cargando", error: "No se pudo cargar.", retry: "Intentar de nuevo",
     notFound: "Página no encontrada", notFoundHint: "La dirección puede ser incorrecta o la página ya no existe.", goHome: "Ir al inicio",
@@ -67,6 +99,14 @@ const de: UiText = {
     language: "Sprache",
   },
   footer: { tagline: "Progressive Rock aus Portugal", follow: "Folgen Sie uns", listen: "Hören auf", rights: "Alle Rechte vorbehalten", legal: "Rechtliches" },
+  share: {
+    title: "Teilen", on: (n) => `Auf ${n} teilen`, onVideo: (n) => `Video auf ${n} teilen`, video: "Video teilen",
+    copyLink: "Link kopieren", linkCopied: "Link kopiert.", native: "Weitere Optionen zum Teilen",
+    textCopied: "Text kopiert. Füge ihn in deinen Beitrag ein.", copyFailed: "Kopieren nicht möglich. Kopiere diesen Text:",
+    preparing: "Bild wird vorbereitet…", instagramMobile: "Wähle Instagram im Menü. Der Text ist bereits kopiert.",
+    instagramDesktop: "Bild heruntergeladen und Text kopiert. Poste es über die Instagram-App.",
+    instagramOne: "Es konnte nur ein Bild gesendet werden. Die anderen sind auf der Website.", failed: "Teilen nicht möglich.",
+  },
   state: {
     loading: "Wird geladen", error: "Konnte nicht geladen werden.", retry: "Erneut versuchen",
     notFound: "Seite nicht gefunden", notFoundHint: "Die Adresse ist vielleicht falsch oder die Seite existiert nicht mehr.", goHome: "Zur Startseite",

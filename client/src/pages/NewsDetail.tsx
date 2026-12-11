@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Play } from "lucide-react";
 import type { News } from "@shared/schema";
 import { CommentSection } from "@/components/CommentSection";
+import { ShareBar } from "@/components/ShareBar";
 import { ConsentPlaceholder } from "@/components/ConsentBanner";
 import { useConsent } from "@/lib/consent";
 import { useSEO } from "@/hooks/use-seo";
@@ -211,6 +212,8 @@ export default function NewsDetail({ language }: NewsDetailProps) {
               </div>
             </div>
           )}
+
+          <ShareBar news={news} lang={lang} className="mt-12 border-t border-border pt-8" />
         </article>
 
         <CommentSection 

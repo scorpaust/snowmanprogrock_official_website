@@ -2,13 +2,24 @@ import type { Express } from "express";
 import { insertNewsSchema, insertEventSchema, insertGallerySchema, updateGallerySchema, insertBiographySchema, insertSpotifySettingsSchema, updateNewsSchema, updateEventSchema, insertBandMemberSchema, updateBandMemberSchema } from "@shared/schema";
 import { requireAuth } from "../auth";
 import { storage } from "../storage";
+import { fallbackLangCopy, SHARE_LANGS, type ShareCopy } from "@shared/share";
+import type { News } from "@shared/schema";
+
+// A API pública devolve sempre textos de partilha para os 5 idiomas: os guardados ou os de recurso.
+export function withShareCopy(n: News) {
+  const shareCopy = Object.fromEntries(SHARE_LANGS.map((l) => [l, n.shareCopy?.[l] ?? fallbackLangCopy(n, l)])) as Required<ShareCopy>;
+  return { ...n, shareCopy };
+}
+
+// A foto de partilha tem de ser uma das fotos da notícia.
+const shareImageOk = (shareImage: string | null | undefined, images: string[]) => !shareImage || images.includes(shareImage);
 
 export function registerContentRoutes(app: Express) {
   // NEWS ROUTES
   app.get("/api/news", async (_req, res) => {
     try {
       const news = await storage.getAllNews();
-      res.json(news);
+      res.json(news.map(withShareCopy));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch news" });
     }
@@ -20,7 +31,7 @@ export function registerContentRoutes(app: Express) {
       if (!news) {
         return res.status(404).json({ error: "News not found" });
       }
-      res.json(news);
+      res.json(withShareCopy(news));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch news" });
     }
@@ -29,6 +40,7 @@ export function registerContentRoutes(app: Express) {
   app.post("/api/news", requireAuth, async (req, res) => {
     try {
       const validated = insertNewsSchema.parse(req.body);
+      if (!shareImageOk(validated.shareImage, validated.images ?? [])) return res.status(400).json({ error: "share_image_not_in_images" });
       const news = await storage.createNews(validated);
       res.status(201).json(news);
     } catch (error) {
@@ -39,6 +51,15 @@ export function registerContentRoutes(app: Express) {
   app.patch("/api/news/:id", requireAuth, async (req, res) => {
     try {
       const validated = updateNewsSchema.parse(req.body);
+      const current = await storage.getNewsById(req.params.id);
+      if (!current) return res.status(404).json({ error: "News not found" });
+      const images = validated.images ?? current.images;
+      if (validated.shareImage !== undefined) {
+        if (!shareImageOk(validated.shareImage, images)) return res.status(400).json({ error: "share_image_not_in_images" });
+      } else if (current.shareImage && !images.includes(current.shareImage)) {
+        // A foto escolhida saiu da notícia: volta-se à regra normal (primeira foto).
+        validated.shareImage = null;
+      }
       const news = await storage.updateNews(req.params.id, validated);
       if (!news) {
         return res.status(404).json({ error: "News not found" });
