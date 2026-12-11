@@ -147,7 +147,7 @@ export function ShareBar({ news, lang, compact = false, className }: { news: Sha
                   <span className="mt-2 block">{t.pasteSteps.replace("{n}", paste.name)}</span>
                 </DialogDescription>
               </DialogHeader>
-              <textarea readOnly value={paste.text} rows={7} onFocus={(e) => e.currentTarget.select()} aria-label={t.pasteTitle(paste.name)}
+              <textarea readOnly value={paste.text} rows={7} id={`share-paste-${news.id}`} name="share-text" onFocus={(e) => e.currentTarget.select()} aria-label={t.pasteTitle(paste.name)}
                 className="w-full resize-none rounded border border-border bg-background p-2 text-sm" data-testid="share-paste-text" />
               <DialogFooter className="gap-2 sm:gap-2">
                 <Button type="button" variant="outline" data-testid="share-paste-copy"
@@ -170,7 +170,7 @@ export function ShareBar({ news, lang, compact = false, className }: { news: Sha
           <div className="rounded-md border border-border bg-card/80 p-3 text-sm">
             <p>{notice.message}</p>
             {notice.text && (
-              <textarea readOnly value={notice.text} rows={4} onFocus={(e) => e.currentTarget.select()}
+              <textarea readOnly value={notice.text} rows={4} id={`share-notice-${news.id}`} name="share-text" onFocus={(e) => e.currentTarget.select()}
                 className="mt-2 w-full resize-none rounded border border-border bg-background p-2 text-xs" aria-label={t.copyFailed} />
             )}
           </div>
