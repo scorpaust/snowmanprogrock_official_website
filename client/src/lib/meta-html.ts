@@ -3,7 +3,7 @@
 import { recognizePublicPath, type Language, type PublicRouteKey } from "./routes.ts";
 import { shareImageFor } from "../../../shared/share-media.ts";
 
-export type PageMeta = { title: string; description: string; image: string; url: string; lang: Language; type: string; status: number };
+export type PageMeta = { title: string; description: string; image: string; imageAlt: string; url: string; lang: Language; type: string; status: number };
 
 const SITE = "Snowman";
 const LOCALE: Record<Language, string> = { pt: "pt_PT", en: "en_US", fr: "fr_FR", es: "es_ES", de: "de_DE" };
@@ -57,7 +57,7 @@ export async function resolveMeta(path: string, site: string, fetchItem: Fetch, 
   const lang: Language = asked && match?.languages.includes(asked)
     ? asked
     : match?.languages.includes("pt") ? "pt" : (match?.languages[0] ?? "pt");
-  const base = { ...DEFAULT[lang], image: `${site}/social-preview.jpg`, url: `${site}${path}`, lang, type: "website", status: 200 };
+  const base = { ...DEFAULT[lang], image: `${site}/social-preview.jpg`, imageAlt: DEFAULT[lang].title, url: `${site}${path}`, lang, type: "website", status: 200 };
   if (!match) return { ...base, title: `${NOT_FOUND[lang]} | ${SITE}`, status: 404 };
   if (match.key === "newsDetail") {
     const item = await fetchItem(`/api/news/${match.params.id}`);
@@ -71,6 +71,8 @@ export async function resolveMeta(path: string, site: string, fetchItem: Fetch, 
       title: `${title} | ${SITE}`,
       description: short(text.replace(/\s+/g, " ").trim()) || base.description,
       image: previewImage(site, shareImageFor(item as Parameters<typeof shareImageFor>[0]).url),
+      // A descrição da imagem é o título da notícia, no idioma do link.
+      imageAlt: title,
       type: "article",
     };
   }
@@ -84,7 +86,8 @@ export async function resolveMeta(path: string, site: string, fetchItem: Fetch, 
       ...base,
       title: `${title} | ${SITE}`,
       description: short(text.replace(/\s+/g, " ").trim()) || base.description,
-      image: image ? (image.startsWith("/objects/") ? `${site}/.netlify/images?url=${encodeURIComponent(image)}&w=1200&fm=jpg` : image) : base.image,
+      image: image ? previewImage(site, image) : base.image,
+      imageAlt: image ? title : base.imageAlt,
       type: "product",
     };
   }
@@ -108,6 +111,8 @@ export function renderMeta(html: string, m: PageMeta, noindex = false): string {
   set("property", "og:description", m.description);
   set("property", "og:type", m.type);
   set("property", "og:image", m.image);
+  set("property", "og:image:alt", m.imageAlt);
+  set("name", "twitter:image:alt", m.imageAlt);
   set("property", "og:url", m.url);
   set("property", "og:locale", LOCALE[m.lang]);
   set("name", "twitter:title", m.title);

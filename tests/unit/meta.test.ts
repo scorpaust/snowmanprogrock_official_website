@@ -53,6 +53,10 @@ it("a pré-visualização usa os textos preparados e a foto escolhida, em 1200x6
 it("?lang=es escolhe o espanhol no caminho partilhado, sem mudar o endereço principal", async () => {
   const h = renderMeta(html, await meta("/noticias/n2", "?lang=es&utm_source=x"));
   expect(tag(h, "og:title")).toBe("Título en español | Snowman");
+  expect(tag(h, "og:image:alt")).toBe("Título en español");
+  expect(tag(h, "twitter:image:alt")).toBe("Título en español");
+  expect(h.match(/og:image:alt/g)).toHaveLength(1);
+  expect(tag(renderMeta(html, await meta("/banda")), "og:image:alt")).toBe("Snowman - Banda de Rock Progressivo de Portugal");
   expect(tag(h, "og:locale")).toBe("es_ES");
   expect(h).toContain(`<link rel="canonical" href="${SITE}/noticias/n2">`);
 });
