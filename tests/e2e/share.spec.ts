@@ -65,15 +65,34 @@ test("os botões são ligações simples, nada é pedido às redes antes do cliq
   expect(x.origin + x.pathname).toBe("https://x.com/intent/tweet");
   expect(x.searchParams.get("text")).toContain("#Snowman");
   expect(x.searchParams.get("url")).toMatch(/\/noticias\/n1\?lang=pt&utm_source=x&utm_medium=social$/);
-  expect(await page.getByTestId("share-facebook").getAttribute("target")).toBe("_blank");
-  expect(await page.getByTestId("share-facebook").getAttribute("rel")).toBe("noopener noreferrer");
+});
 
-  const popup = context.waitForEvent("page");
+test("Facebook e LinkedIn: copiam o texto, explicam como colar e só depois abrem a rede", async ({ page, context }) => {
+  const external = await setup(page);
+  await page.goto("/noticias/n1");
   await page.getByTestId("share-linkedin").click();
-  expect((await popup).url()).toContain("https://www.linkedin.com/sharing/share-offsite/?url=");
-  await expect(page.getByTestId("share-notice")).toContainText("Texto copiado");
+  const dialog = page.getByTestId("share-paste");
+  await expect(dialog.getByRole("heading", { name: "Publicar no LinkedIn" })).toBeVisible();
+  await expect(page.getByTestId("share-paste-status")).toHaveText("Texto copiado. Cola-o na publicação.");
+  await expect(dialog).toContainText("Ctrl+V");
   const copied = await page.evaluate(() => (window as any).__copied as string[]);
   expect(copied.at(-1)).toContain("#Snowman");
+  await expect(page.getByTestId("share-paste-text")).toHaveValue(copied.at(-1)!);
+  expect(external).toEqual([]);
+
+  const open = page.getByTestId("share-paste-open");
+  await expect(open).toHaveAttribute("target", "_blank");
+  await expect(open).toHaveAttribute("rel", "noopener noreferrer");
+  const popup = context.waitForEvent("page");
+  await open.click();
+  expect((await popup).url()).toContain("https://www.linkedin.com/sharing/share-offsite/?url=");
+  await expect(dialog).toBeHidden();
+
+  await page.getByTestId("share-facebook").click();
+  await expect(dialog.getByRole("heading", { name: "Publicar no Facebook" })).toBeVisible();
+  expect(new URL((await open.getAttribute("href"))!).searchParams.get("u")).toContain("utm_source=facebook");
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("em inglês, os nomes e o texto estão em inglês", async ({ page }) => {
@@ -85,14 +104,24 @@ test("em inglês, os nomes e o texto estão em inglês", async ({ page }) => {
   expect(x.searchParams.get("url")).toContain("/news/n1?lang=en");
 });
 
-test("se a cópia falha, a partilha abre na mesma e o texto aparece para copiar à mão", async ({ page, context }) => {
+test("se a cópia falha, o texto aparece para copiar à mão e a partilha abre na mesma", async ({ page, context }) => {
   await setup(page, { clipboard: "blocked" });
   await page.goto("/noticias/n1");
-  const popup = context.waitForEvent("page");
   await page.getByTestId("share-facebook").click();
+  await expect(page.getByTestId("share-paste-status")).toContainText("Não foi possível copiar");
+  await expect(page.getByTestId("share-paste-text")).toHaveValue(/#Snowman/);
+  const popup = context.waitForEvent("page");
+  await page.getByTestId("share-paste-open").click();
   expect((await popup).url()).toContain("facebook.com/sharer/sharer.php");
-  await expect(page.getByTestId("share-notice")).toContainText("Não foi possível copiar");
-  await expect(page.getByTestId("share-notice").locator("textarea")).toHaveValue(/#Snowman/);
+});
+
+test("em inglês, a janela de colar está em inglês", async ({ page }) => {
+  await setup(page);
+  await page.goto("/news/n1");
+  await page.getByTestId("share-linkedin").click();
+  await expect(page.getByRole("heading", { name: "Post on LinkedIn" })).toBeVisible();
+  await expect(page.getByTestId("share-paste-open")).toHaveText(/Open LinkedIn/);
+  await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
 });
 
 test("partilhar o vídeo só aparece com vídeo e usa o endereço do YouTube", async ({ page }) => {
@@ -105,7 +134,9 @@ test("partilhar o vídeo só aparece com vídeo e usa o endereço do YouTube", a
   const x = new URL((await page.getByTestId("share-video-x").getAttribute("href"))!);
   expect(x.searchParams.get("url")).toBe("https://youtu.be/UnXDFIrEAUQ");
   expect(x.searchParams.get("text")).toContain("/noticias/v1?lang=pt");
-  expect(new URL((await page.getByTestId("share-video-facebook").getAttribute("href"))!).searchParams.get("u")).toBe("https://youtu.be/UnXDFIrEAUQ");
+  await page.getByTestId("share-video-facebook").click();
+  expect(new URL((await page.getByTestId("share-paste-open").getAttribute("href"))!).searchParams.get("u")).toBe("https://youtu.be/UnXDFIrEAUQ");
+  await expect(page.getByTestId("share-paste-text")).toHaveValue(/\/noticias\/v1\?lang=pt&utm_source=facebook/);
 });
 
 test("Instagram no computador: descarrega a imagem 1080x1350 e copia o texto", async ({ page }) => {
@@ -155,4 +186,18 @@ test("os botões funcionam só com o teclado", async ({ page }) => {
   await page.getByTestId("share-copy").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("share-notice")).toContainText("Endereço copiado");
+});
+
+test("a janela de colar é acessível e fecha com Esc, devolvendo o foco ao botão", async ({ page }) => {
+  await setup(page);
+  await page.goto("/noticias/n1");
+  await page.getByTestId("share-linkedin").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("share-paste")).toBeVisible();
+  const result = await new AxeBuilder({ page }).include("[data-testid='share-paste']")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(result.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("share-paste")).toBeHidden();
+  await expect(page.getByTestId("share-linkedin")).toBeFocused();
 });

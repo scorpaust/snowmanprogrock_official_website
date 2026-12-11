@@ -25,15 +25,19 @@ O sistema SHALL abrir o X com o texto preparado da notícia, as hashtags e o end
 - **THEN** abre o compositor do X com o texto inglês, as hashtags e o endereço da notícia, e o total conta no máximo 280 caracteres
 
 ### Requirement: Facebook e LinkedIn com texto copiado
-O sistema SHALL abrir a partilha do Facebook e do LinkedIn com o endereço da notícia, e SHALL copiar o texto preparado para essa rede, avisando que está pronto a colar.
+O sistema SHALL, ao carregar em Facebook ou LinkedIn, copiar o texto preparado para essa rede e mostrar uma janela com o texto, a confirmação da cópia e como colar (Ctrl+V no computador, toque longo e Colar no telemóvel), com um botão que abre a partilha da rede com o endereço da notícia.
 
 #### Scenario: Partilha no LinkedIn
 - **WHEN** o visitante carrega no botão do LinkedIn
-- **THEN** o texto do LinkedIn fica copiado, aparece um aviso "texto copiado, cola na publicação" e abre a partilha do LinkedIn com o endereço da notícia
+- **THEN** o texto do LinkedIn fica copiado, a janela mostra "Texto copiado. Cola-o na publicação." e as instruções, e o botão "Abrir o LinkedIn" abre a partilha do LinkedIn com o endereço da notícia
 
 #### Scenario: Cópia bloqueada
 - **WHEN** o browser não deixa copiar
-- **THEN** a partilha abre na mesma e o aviso mostra o texto, para o visitante copiar à mão
+- **THEN** a janela avisa e mostra o texto selecionável para copiar à mão, e a partilha abre na mesma pelo botão
+
+#### Scenario: Fechar a janela
+- **WHEN** o visitante fecha a janela com Esc ou com o botão de fechar
+- **THEN** a janela fecha sem abrir a rede, e o foco volta ao botão que a abriu
 
 ### Requirement: Partilha para o Instagram
 O sistema SHALL preparar para o Instagram uma imagem 1080×1350 e uma 1080×1920 com a foto, o título e o logótipo, e o texto preparado. No telemóvel MUST abrir o menu de partilha com a imagem e o texto; onde isso não exista, MUST descarregar a imagem e copiar o texto.

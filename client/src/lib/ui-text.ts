@@ -16,6 +16,7 @@ const pt = {
     preparing: "A preparar a imagem…", instagramMobile: "Escolhe o Instagram no menu. O texto já está copiado.",
     instagramDesktop: "Imagem descarregada e texto copiado. Publica pela app do Instagram.",
     instagramOne: "Só foi possível enviar uma imagem. As restantes estão no site.", failed: "Não foi possível partilhar.",
+    pasteTitle: (n: string) => `Publicar no ${n}`, pasteSteps: "Abre o {n} e cola o texto na publicação: Ctrl+V no computador, ou toque longo e Colar no telemóvel.", open: (n: string) => `Abrir o ${n}`, copyAgain: "Copiar de novo", close: "Fechar",
   },
   state: {
     loading: "A carregar", error: "Não foi possível carregar.", retry: "Tentar de novo",
@@ -40,6 +41,7 @@ const en: UiText = {
     preparing: "Preparing the image…", instagramMobile: "Choose Instagram in the menu. The text is already copied.",
     instagramDesktop: "Image downloaded and text copied. Post it from the Instagram app.",
     instagramOne: "Only one image could be sent. The others are on the website.", failed: "Could not share.",
+    pasteTitle: (n) => `Post on ${n}`, pasteSteps: "Open {n} and paste the text into your post: Ctrl+V on a computer, or long-press and Paste on a phone.", open: (n) => `Open ${n}`, copyAgain: "Copy again", close: "Close",
   },
   state: {
     loading: "Loading", error: "Could not load.", retry: "Try again",
@@ -62,6 +64,7 @@ const fr: UiText = {
     preparing: "Préparation de l'image…", instagramMobile: "Choisissez Instagram dans le menu. Le texte est déjà copié.",
     instagramDesktop: "Image téléchargée et texte copié. Publiez depuis l'application Instagram.",
     instagramOne: "Une seule image a pu être envoyée. Les autres sont sur le site.", failed: "Impossible de partager.",
+    pasteTitle: (n) => `Publier sur ${n}`, pasteSteps: "Ouvrez {n} et collez le texte dans votre publication : Ctrl+V sur ordinateur, ou appui long puis Coller sur téléphone.", open: (n) => `Ouvrir ${n}`, copyAgain: "Copier à nouveau", close: "Fermer",
   },
   state: {
     loading: "Chargement", error: "Impossible de charger.", retry: "Réessayer",
@@ -84,6 +87,7 @@ const es: UiText = {
     preparing: "Preparando la imagen…", instagramMobile: "Elige Instagram en el menú. El texto ya está copiado.",
     instagramDesktop: "Imagen descargada y texto copiado. Publícala desde la app de Instagram.",
     instagramOne: "Solo se pudo enviar una imagen. Las demás están en la web.", failed: "No se pudo compartir.",
+    pasteTitle: (n) => `Publicar en ${n}`, pasteSteps: "Abre {n} y pega el texto en la publicación: Ctrl+V en el ordenador, o mantén pulsado y Pegar en el móvil.", open: (n) => `Abrir ${n}`, copyAgain: "Copiar de nuevo", close: "Cerrar",
   },
   state: {
     loading: "Cargando", error: "No se pudo cargar.", retry: "Intentar de nuevo",
@@ -106,6 +110,7 @@ const de: UiText = {
     preparing: "Bild wird vorbereitet…", instagramMobile: "Wähle Instagram im Menü. Der Text ist bereits kopiert.",
     instagramDesktop: "Bild heruntergeladen und Text kopiert. Poste es über die Instagram-App.",
     instagramOne: "Es konnte nur ein Bild gesendet werden. Die anderen sind auf der Website.", failed: "Teilen nicht möglich.",
+    pasteTitle: (n) => `Auf ${n} posten`, pasteSteps: "Öffne {n} und füge den Text in deinen Beitrag ein: Strg+V am Computer oder lange tippen und Einfügen am Handy.", open: (n) => `${n} öffnen`, copyAgain: "Erneut kopieren", close: "Schließen",
   },
   state: {
     loading: "Wird geladen", error: "Konnte nicht geladen werden.", retry: "Erneut versuchen",
