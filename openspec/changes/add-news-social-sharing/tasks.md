@@ -44,7 +44,8 @@ Legenda: **[Tu]** precisa das tuas contas ou de uma decisão tua.
 
 ## 6. Verificação final
 
-- [ ] 6.1 Correr `npm run check`, `npm test`, `npm run build` e `npm run test:e2e`, e publicar na página de teste com `--context deploy-preview`. Verificar: tudo passa, e uma notícia de teste mostra os textos gerados
+- [x] 6.1 Correr `npm run check`, `npm test`, `npm run build` e `npm run test:e2e`, e publicar na página de teste com `--context deploy-preview`. Verificar: tudo passa, e uma notícia de teste mostra os textos gerados
+  - 195 unitários e 98 no browser a passar; publicado em teste--snowmanprogrock.netlify.app: textos gerados na API, og:title em es com ?lang=es, miniatura do YouTube pela Image CDN com 200
 - [ ] 6.2 **[Tu]** Partilhar uma notícia de teste a partir de um telemóvel Android e do PC no X, Facebook, LinkedIn e Instagram, e ver a pré-visualização nos depuradores do Facebook e do LinkedIn. Verificar: o texto, a imagem e o idioma estão certos em cada rede
 - [ ] 6.3 Aplicar a migração em produção (`prod:db:migrate`), publicar (`netlify deploy --build --prod`) e correr `prod:share:generate`. Verificar: as notícias públicas têm botões e textos, e a pré-visualização de uma notícia antiga usa o texto novo
 
